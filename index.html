@@ -48,6 +48,9 @@
       *::after {
         box-sizing: inherit;
       }
+      [hidden] {
+        display: none !important;
+      }
       html,
       body {
         height: 100%;
@@ -749,7 +752,7 @@
     </style>
   </head>
   <body>
-    <div class="app">
+    <div class="app" id="app" hidden>
       <nav class="lateral" id="lateral" aria-label="Navegação principal"></nav>
       <div class="principal">
         <header class="topo">
@@ -917,62 +920,106 @@
         unit: "",
       };
 
-      /* ===== armazenamento local (IndexedDB) ===== */
-      let DB = null;
-      const mem = { audits: {}, photos: {}, plants: {} };
-      const openDB = () =>
-        new Promise((r) => {
+      /* ===== API PostgreSQL e migração do armazenamento antigo ===== */
+      async function api(path, options = {}) {
+        const headers = new Headers(options.headers || {});
+        const init = { credentials: "same-origin", ...options, headers };
+        if (options.body && typeof options.body !== "string") {
+          headers.set("Content-Type", "application/json");
+          init.body = JSON.stringify(options.body);
+        }
+        let response;
+        try {
+          response = await fetch(path, init);
+        } catch {
+          throw new Error("Não foi possível conectar ao servidor. Verifique a rede e tente novamente.");
+        }
+        if (response.status === 204) return null;
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok) {
+          throw new Error(result.error || `Falha na requisição (${response.status}).`);
+        }
+        return result;
+      }
+      const routes = {
+        audits: "/api/audits",
+        photos: "/api/photos",
+        plants: "/api/plants",
+      };
+      const put = (store, record) => {
+        const path =
+          store === "photos"
+            ? `/api/audits/${encodeURIComponent(record.auditId)}/photos/${encodeURIComponent(record.id)}`
+            : `${routes[store]}/${encodeURIComponent(record.id)}`;
+        return api(path, { method: "PUT", body: record });
+      };
+      const del = (store, id) =>
+        api(`${routes[store]}/${encodeURIComponent(id)}`, { method: "DELETE" });
+      async function all(store) {
+        if (store !== "audits") return api(routes[store]);
+        const records = [];
+        const pageSize = 200;
+        let offset = 0;
+        let total = Infinity;
+        while (offset < total) {
+          const page = await api(
+            `${routes.audits}?limit=${pageSize}&offset=${offset}`,
+          );
+          total = page.total ?? total;
+          records.push(...page.items);
+          if (page.items.length < pageSize) break;
+          offset += page.items.length;
+        }
+        return records;
+      }
+      async function readLegacyData() {
+        const oldDb = await new Promise((resolve) => {
           try {
-            const q = indexedDB.open("auditoria-manutencao", 1);
-            q.onupgradeneeded = () =>
-              ["audits", "photos", "plants"].forEach((s) =>
-                q.result.createObjectStore(s, { keyPath: "id" }),
-              );
-            q.onsuccess = () => r(q.result);
-            q.onerror = () => r(null);
-            q.onblocked = () => r(null);
-          } catch (e) {
-            r(null);
+            const request = indexedDB.open("auditoria-manutencao", 1);
+            request.onupgradeneeded = () => {
+              for (const name of ["audits", "photos", "plants"]) {
+                if (!request.result.objectStoreNames.contains(name)) {
+                  request.result.createObjectStore(name, { keyPath: "id" });
+                }
+              }
+            };
+            request.onsuccess = () => resolve(request.result);
+            request.onerror = () => resolve(null);
+            request.onblocked = () => resolve(null);
+          } catch {
+            resolve(null);
           }
         });
-      const put = (s, o) =>
-        DB
-          ? new Promise((r) => {
-              try {
-                const t = DB.transaction(s, "readwrite");
-                t.objectStore(s).put(o);
-                t.oncomplete = () => r(1);
-                t.onerror = () => r(0);
-              } catch (e) {
-                r(0);
-              }
-            })
-          : ((mem[s][o.id] = o), Promise.resolve(1));
-      const del = (s, id) =>
-        DB
-          ? new Promise((r) => {
-              try {
-                const t = DB.transaction(s, "readwrite");
-                t.objectStore(s).delete(id);
-                t.oncomplete = () => r(1);
-                t.onerror = () => r(0);
-              } catch (e) {
-                r(0);
-              }
-            })
-          : (delete mem[s][id], Promise.resolve(1));
-      const all = (s) =>
-        DB
-          ? new Promise((r) => {
-              try {
-                const q = DB.transaction(s, "readonly").objectStore(s).getAll();
-                q.onsuccess = () => r(q.result);
-                q.onerror = () => r([]);
-              } catch (e) {
-                r([]);
-              }
-            })
-          : Promise.resolve(Object.values(mem[s]));
+        if (!oldDb) return null;
+        try {
+          const read = (store) =>
+            new Promise((resolve, reject) => {
+              const request = oldDb.transaction(store, "readonly").objectStore(store).getAll();
+              request.onsuccess = () => resolve(request.result);
+              request.onerror = () => reject(request.error);
+            });
+          return {
+            audits: await read("audits"),
+            photos: await read("photos"),
+            plants: await read("plants"),
+          };
+        } catch (error) {
+          console.error("Não foi possível ler o armazenamento local antigo:", error);
+          return null;
+        } finally {
+          oldDb.close();
+        }
+      }
+      async function reloadData() {
+        const [audits, plants, photos] = await Promise.all([
+          all("audits"),
+          all("plants"),
+          all("photos"),
+        ]);
+        S.audits = audits;
+        S.plants = plants;
+        S.photos = Object.fromEntries(photos.map((photo) => [photo.id, photo]));
+      }
       let tmr;
       const saveA = (a) => {
         a.updated = Date.now();
@@ -980,7 +1027,10 @@
       };
       const saveSoon = (a) => {
         clearTimeout(tmr);
-        tmr = setTimeout(() => saveA(a), 400);
+        tmr = setTimeout(
+          () => saveA(a).catch((error) => toast(error.message, true)),
+          400,
+        );
       };
 
       /* ===== cálculo ===== */
@@ -1106,33 +1156,47 @@
       }
       async function addPhotos(files, area, qi) {
         const a = cur(),
-          q = a.items[area].r[qi];
-        for (const f of files) {
-          try {
-            const p = await compress(f),
-              rec = { id: uid(), auditId: a.id, ...p };
-            S.photos[rec.id] = rec;
-            await put("photos", rec);
+              q = a.items[area].r[qi],
+              records = [];
+            for (const f of files) {
+              try {
+                const p = await compress(f),
+                  rec = { id: uid(), auditId: a.id, ...p };
+                S.photos[rec.id] = rec;
             q.ph.push(rec.id);
-          } catch (e) {
-            toast(e.message, true);
-          }
-        }
-        await saveA(a);
-        render(true);
-      }
-      async function rmPhoto(id) {
-        for (const a of S.audits)
-          for (const i of AID)
-            for (const q of a.items[i].r) {
-              const k = q.ph.indexOf(id);
-              if (k > -1) {
-                q.ph.splice(k, 1);
-                await saveA(a);
+                records.push(rec);
+              } catch (e) {
+                toast(e.message, true);
               }
             }
-        delete S.photos[id];
-        await del("photos", id);
+            if (records.length) {
+              try {
+                a.updated = Date.now();
+                await api("/api/import", {
+                  method: "POST",
+                  body: { audits: [a], photos: records },
+                });
+              } catch (error) {
+                toast(error.message, true);
+                await reloadData();
+              }
+            }
+            render(true);
+      }
+      async function rmPhoto(id) {
+            for (const a of S.audits) {
+              let changed = false;
+              for (const i of AID)
+              for (const q of a.items[i].r) {
+                  const k = q.ph.indexOf(id);
+                  if (k > -1) {
+                    q.ph.splice(k, 1);
+                    changed = true;
+                  }
+              }
+              if (changed) await saveA(a);
+            }
+            delete S.photos[id];
       }
       function lightbox(id) {
         const p = S.photos[id];
@@ -1353,34 +1417,23 @@
           const j = JSON.parse(await file.text());
           if (!Array.isArray(j.audits))
             throw new Error("Arquivo de backup inválido.");
-          let n = 0;
-          for (const p of j.photos || [])
-            if (
-              p &&
-              typeof p.id === "string" &&
-              /^data:image\/jpeg;base64,/.test(p.data || "")
-            ) {
-              S.photos[p.id] = p;
-              await put("photos", p);
-            }
-          for (const a of j.audits)
-            if (
+          const validAudits = j.audits.filter(
+            (a) =>
               a &&
               a.id &&
               a.items &&
-              AID.every((i) => a.items[i] && Array.isArray(a.items[i].r))
-            ) {
-              const k = S.audits.findIndex((x) => x.id === a.id);
-              k > -1 ? (S.audits[k] = a) : S.audits.push(a);
-              await put("audits", a);
-              n++;
-            }
-          for (const p of j.plants || [])
-            if (p && p.name && !S.plants.some((x) => x.id === p.id)) {
-              S.plants.push(p);
-              await put("plants", p);
-            }
-          toast(n + " auditorias restauradas.");
+              AID.every((i) => a.items[i] && Array.isArray(a.items[i].r)),
+          );
+          await api("/api/import", {
+            method: "POST",
+            body: {
+              audits: validAudits,
+              photos: Array.isArray(j.photos) ? j.photos : [],
+              plants: Array.isArray(j.plants) ? j.plants : [],
+            },
+          });
+          await reloadData();
+          toast(validAudits.length + " auditorias restauradas.");
           render();
         } catch (e) {
           toast("Erro: " + e.message, true);
@@ -1415,18 +1468,24 @@
             const p = val(r.getCell("H"));
             if (p) rows.push([String(p).trim(), val(r.getCell("O"))]);
           });
+          const imported = [];
           for (const [p, s] of rows) {
             const id = p.toLowerCase();
             if (!S.plants.some((x) => x.id === id)) {
-              const rec = {
+              imported.push({
                 id,
                 name: p,
                 ref: typeof s === "number" ? s : null,
-              };
-              S.plants.push(rec);
-              await put("plants", rec);
-              n++;
+              });
             }
+          }
+          if (imported.length) {
+            await api("/api/import", {
+              method: "POST",
+              body: { audits: [], photos: [], plants: imported },
+            });
+            await reloadData();
+            n = imported.length;
           }
           toast(
             n ? n + " plantas importadas." : "Nenhuma planta nova encontrada.",
@@ -1455,7 +1514,7 @@
           sc = c.map(tScore).filter((x) => x != null),
           avg = sc.length ? sc.reduce((s, x) => s + x, 0) / sc.length : null;
         return `<h2>Página inicial</h2><p class="sub">Faça auditorias por planta, com checklist, observações e fotos.</p>
-  <div class="kpis">${kpi("Auditorias", A.length, "registradas neste navegador", "var(--lateral)")}${kpi("Em andamento", A.length - c.length, "ainda abertas", "var(--warn)")}${kpi("Concluídas", c.length, "finalizadas", "var(--good)")}
+  <div class="kpis">${kpi("Auditorias", A.length, "registradas na sua conta", "var(--lateral)")}${kpi("Em andamento", A.length - c.length, "ainda abertas", "var(--warn)")}${kpi("Concluídas", c.length, "finalizadas", "var(--good)")}
   ${kpi("Plantas auditadas", new Set(A.map((a) => a.plant.toLowerCase())).size, "plantas diferentes", "var(--s1)")}${kpi("Pontuação média", pct(avg), "auditorias concluídas", bcol(avg))}</div>
   <div class="card"><div class="row"><button class="btn" data-rota="nova-auditoria">+ Nova auditoria</button><button class="btn sec" data-rota="minhas-auditorias">Minhas auditorias</button></div></div>
   <div class="card"><h3>Auditorias recentes</h3>${
@@ -1469,7 +1528,7 @@
           .join("")}</tbody></table></div>`
       : '<p class="sub" style="margin:0">Nenhuma auditoria ainda. Clique em “Nova auditoria” para começar.</p>'
   }</div>
-  <div class="card"><h3>Onde ficam os dados</h3><p class="sub" style="margin:0">Auditorias e fotos ficam salvas neste navegador, neste aparelho. Para levar para outro aparelho ou juntar auditorias de várias pessoas, use <b>Exportar dados</b> (backup e relatório em Excel).</p></div>`;
+  <div class="card"><h3>Onde ficam os dados</h3><p class="sub" style="margin:0">Auditorias e fotos ficam salvas no PostgreSQL e vinculadas à sua conta. Acesse de outros aparelhos ao entrar com sua conta; use <b>Exportar dados</b> para fazer backups ou restaurar dados.</p></div>`;
       }
       function nova() {
         const pl = plantsKnown();
@@ -1618,7 +1677,7 @@
   <div class="row"><button class="btn" data-act="bak" ${S.audits.length ? "" : "disabled"}>Baixar backup (.json)</button><label class="btn sec" style="cursor:pointer">Restaurar backup<input type="file" accept=".json" hidden data-act="rest"></label></div></div>`;
       }
       const help = () =>
-        `<h2>Ajuda</h2><div class="card"><p style="margin:0 0 8px"><b>1.</b> Clique em “Nova auditoria”, escolha a planta e informe o auditor.</p><p style="margin:0 0 8px"><b>2.</b> Em AUDITAR, percorra cada área: marque Conforme, Parcial, Não conforme ou N/A, escreva observações e adicione fotos (câmera, galeria, arrastar ou colar com Ctrl+V) ou links de imagem.</p><p style="margin:0 0 8px"><b>3.</b> Tudo é salvo automaticamente neste navegador.</p><p style="margin:0 0 8px"><b>4.</b> Em “Resumo da auditoria” veja a pontuação, conclua e baixe o relatório em Excel com as fotos.</p><p style="margin:0">Pontuação: Conforme = 100%, Parcial = 50%, Não conforme = 0%; N/A e itens sem resposta não entram.</p></div>`;
+        `<h2>Ajuda</h2><div class="card"><p style="margin:0 0 8px"><b>1.</b> Clique em “Nova auditoria”, escolha a planta e informe o auditor.</p><p style="margin:0 0 8px"><b>2.</b> Em AUDITAR, percorra cada área: marque Conforme, Parcial, Não conforme ou N/A, escreva observações e adicione fotos (câmera, galeria, arrastar ou colar com Ctrl+V) ou links de imagem.</p><p style="margin:0 0 8px"><b>3.</b> Os dados são salvos no PostgreSQL e associados à sua conta.</p><p style="margin:0 0 8px"><b>4.</b> Em “Resumo da auditoria” veja a pontuação, conclua e baixe o relatório em Excel com as fotos.</p><p style="margin:0">Pontuação: Conforme = 100%, Parcial = 50%, Não conforme = 0%; N/A e itens sem resposta não entram.</p></div>`;
 
       /* ===== roteador ===== */
       function render(keep) {
@@ -1670,7 +1729,7 @@
                 `<button class="aba" role="tab" data-rota="${t.id}" aria-selected="${t.id === h}">${t.n}${t.ok ? ' <span class="ok">✓</span>' : ""}</button>`,
             )
             .join("") +
-          `<span class="status">${S.audits.length} auditorias · salvas neste navegador${DB ? "" : " (modo temporário)"}</span>`;
+          `<span class="status">${S.audits.length} auditorias · salvas no PostgreSQL</span>`;
         const P = {
           "pagina-inicial": home,
           "nova-auditoria": nova,
@@ -1737,8 +1796,8 @@
           const k = n.toLowerCase();
           if (!S.plants.some((p) => p.id === k)) {
             const rec = { id: k, name: n };
-            S.plants.push(rec);
             await put("plants", rec);
+            S.plants.push(rec);
           }
           render(true);
         } else if (act === "addq") {
@@ -1757,10 +1816,7 @@
         } else if (act === "rmq")
           arm(b, async () => {
             const q = a.items[h].r[i];
-            for (const p of q.ph) {
-              delete S.photos[p];
-              await del("photos", p);
-            }
+            for (const p of q.ph) delete S.photos[p];
             a.items[h].r.splice(i, 1);
             await saveA(a);
             render(true);
@@ -1800,13 +1856,8 @@
             created: Date.now(),
             updated: Date.now(),
           };
-          S.audits.push(n);
           await put("audits", n);
-          if (!DB)
-            toast(
-              "Armazenamento indisponível: os dados serão perdidos ao fechar a página.",
-              true,
-            );
+          S.audits.push(n);
           location.hash = "auditoria-" + n.id;
         } else if (act === "open") location.hash = "auditoria-" + id;
         else if (act === "rep") {
@@ -1818,12 +1869,9 @@
             const x = S.audits.find((z) => z.id === id);
             for (const k of AID)
               for (const q of x.items[k].r)
-                for (const p of q.ph) {
-                  delete S.photos[p];
-                  await del("photos", p);
-                }
-            S.audits = S.audits.filter((z) => z.id !== id);
+                for (const p of q.ph) delete S.photos[p];
             await del("audits", id);
+            S.audits = S.audits.filter((z) => z.id !== id);
             if (S.cur === id) S.cur = null;
             render(true);
           });
@@ -1932,19 +1980,38 @@
       });
 
       /* ===== início ===== */
-      (async () => {
-        DB = await openDB();
-        S.audits = await all("audits");
-        S.plants = await all("plants");
-        (await all("photos")).forEach((p) => (S.photos[p.id] = p));
-        if (!DB)
-          toast(
-            "Armazenamento do navegador indisponível: os dados não serão guardados ao fechar a página.",
-            true,
-          );
+      async function showWorkspace() {
+        $("app").hidden = false;
+        await reloadData();
+
+        const legacy = await readLegacyData();
+        if (
+          legacy &&
+          (legacy.audits.length || legacy.plants.length || legacy.photos.length)
+        ) {
+          if (
+            confirm(
+              `Encontramos dados locais antigos (${legacy.audits.length} auditorias). Importar e mesclar com os dados salvos? Os arquivos locais serão mantidos.`,
+            )
+          ) {
+            await api("/api/import", { method: "POST", body: legacy });
+            await reloadData();
+            toast(`${legacy.audits.length} auditorias locais importadas.`);
+          } else {
+            toast("Os dados antigos continuam preservados neste navegador.");
+          }
+        }
         render();
+      }
+      addEventListener("unhandledrejection", (event) => {
+        if (event.reason instanceof Error) {
+          toast(event.reason.message, true);
+          event.preventDefault();
+        }
+      });
+      (async () => {
+        await showWorkspace();
       })();
-      render();
     </script>
   </body>
 </html>
