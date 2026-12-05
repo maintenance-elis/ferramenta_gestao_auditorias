@@ -699,6 +699,131 @@
         max-height: 78vh;
         border-radius: 4px;
       }
+
+      /* ===== Ajuda: caixas de texto e temas ===== */
+      .ajuda-box {
+        background: var(--card);
+        border-left: 4px solid var(--lateral);
+        border-radius: 6px;
+        box-shadow: var(--sh);
+        padding: 18px 22px;
+        margin-bottom: 14px;
+        width: 100%;
+      }
+      .ajuda-box h3 {
+        margin: 0 0 8px;
+        font-size: 16px;
+        font-weight: 600;
+        color: var(--topo);
+      }
+      .ajuda-box p {
+        margin: 0;
+        font-size: 16px;
+        line-height: 1.65;
+      }
+      .tema[aria-pressed="true"] {
+        border-color: var(--lateral);
+        box-shadow: 0 0 0 2px var(--lateral);
+      }
+      .tema-detalhe {
+        margin-top: 18px;
+        border-left-color: var(--topo);
+      }
+      .tema-detalhe p + p {
+        margin-top: 10px;
+      }
+      .tema-detalhe h4 {
+        margin: 16px 0 6px;
+        font-size: 14px;
+        font-weight: 600;
+      }
+      .tema-detalhe ul {
+        margin: 0 0 14px;
+        padding-left: 20px;
+        line-height: 1.6;
+      }
+      .stack {
+        display: flex;
+        height: 22px;
+        border-radius: 5px;
+        overflow: hidden;
+        background: var(--line);
+      }
+      .stack i {
+        display: block;
+        height: 100%;
+      }
+      .leg {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px 16px;
+        margin-top: 10px;
+        font-size: 12.5px;
+      }
+      .leg i {
+        display: inline-block;
+        width: 10px;
+        height: 10px;
+        border-radius: 2px;
+        margin-right: 5px;
+      }
+      .vazio {
+        font-style: italic;
+        color: var(--mut);
+      }
+      .temas-grade {
+        display: grid;
+        grid-template-columns: repeat(3, 170px);
+        gap: 20px;
+        overflow-x: auto;
+        padding-bottom: 4px;
+      }
+      .tema {
+        width: 170px;
+        height: 206px;
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-top: 4px solid var(--lateral);
+        border-radius: 8px;
+        box-shadow: var(--sh);
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        align-items: center;
+        text-align: center;
+        padding: 20px 14px 18px;
+        color: var(--ink);
+        transition:
+          transform 0.15s,
+          box-shadow 0.15s,
+          border-color 0.15s;
+      }
+      .tema:hover {
+        border-color: var(--topo);
+        border-top-color: var(--lateral);
+        transform: translateY(-2px);
+        box-shadow: 0 6px 16px rgba(13, 59, 82, 0.18);
+      }
+      .tema .t {
+        font-size: 17px;
+        font-weight: 700;
+        letter-spacing: 0.06em;
+      }
+      .tema .t::after {
+        content: "";
+        display: block;
+        width: 28px;
+        height: 3px;
+        background: var(--topo);
+        border-radius: 2px;
+        margin: 10px auto 0;
+      }
+      .tema .d {
+        font-size: 14px;
+        color: var(--mut);
+        line-height: 1.35;
+      }
+
       @media (max-width: 820px) {
         .app {
           grid-template-columns: 1fr;
@@ -1152,6 +1277,32 @@
         };
         document.body.appendChild(d);
       }
+      function linkPreview(url) {
+        if (!okUrl(url)) return;
+        const d = document.createElement("div");
+        d.className = "lb";
+        d.innerHTML = `<p class="lbmsg" style="color:#fff;margin:0;max-width:520px;text-align:center">Carregando…</p><img alt="Pré-visualização" hidden><div class="row"><button class="btn sec" data-lb="x">Fechar</button><a class="btn" href="${esc(url)}" target="_blank" rel="noopener noreferrer">Abrir em nova aba</a></div><p style="color:#cfd8dc;font-size:12px;margin:0;max-width:520px;text-align:center">Pré-visualização temporária: a imagem não é salva neste arquivo nem no backup. Apenas o link fica guardado.</p>`;
+        const im = d.querySelector("img"),
+          msg = d.querySelector(".lbmsg");
+        im.referrerPolicy = "no-referrer";
+        im.onload = () => {
+          msg.remove();
+          im.hidden = false;
+        };
+        im.onerror = () => {
+          msg.textContent =
+            "Não foi possível exibir a imagem. O link pode exigir login ou não ser um link direto de imagem; use “Abrir em nova aba”.";
+        };
+        const close = () => {
+          im.removeAttribute("src");
+          d.remove();
+        };
+        d.onclick = (e) => {
+          if (e.target === d || e.target.closest('[data-lb="x"]')) close();
+        };
+        document.body.appendChild(d);
+        im.src = url;
+      }
       function arm(b, fn) {
         if (b.dataset.arm) {
           fn();
@@ -1449,35 +1600,119 @@
         return `<tr><td>${esc(a.plant)}</td><td>${fmtD(a.date)}</td><td>${esc(a.auditor)}</td><td>${pill(a)}</td><td><b style="color:${bcol(tScore(a))}">${pct(tScore(a))}</b></td>
  <td><div class="row"><button class="btn sm" data-act="open" data-id="${a.id}">Abrir</button><button class="btn sm sec" data-act="rep" data-id="${a.id}">Relatório</button><button class="btn sm danger" data-act="delA" data-id="${a.id}" data-label="Excluir">Excluir</button></div></td></tr>`;
       }
+      const regOf = (a) => a.region || "Sem regional";
+      const avgOf = (v) => {
+        v = v.filter((x) => x != null);
+        return v.length ? v.reduce((s, x) => s + x, 0) / v.length : null;
+      };
+      const latestOf = (list) => {
+        const m = {};
+        list
+          .filter((a) => tScore(a) != null)
+          .forEach((a) => {
+            const k = a.plant.toLowerCase();
+            if (
+              !m[k] ||
+              a.date > m[k].date ||
+              (a.date === m[k].date && a.updated > m[k].updated)
+            )
+              m[k] = a;
+          });
+        return Object.values(m);
+      };
+      const barRow = (n, v) =>
+        `<div class="ar"><span title="${esc(n)}" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(n)}</span><div class="bar"><i style="width:${(v || 0) * 100}%;background:${bcol(v)}"></i></div><b>${pct(v)}</b></div>`;
+      function lineChart(pts) {
+        const W = 600,
+          H = 210,
+          L = 40,
+          R = 16,
+          T = 18,
+          B = 30,
+          n = pts.length,
+          x = (i) => (n === 1 ? L + (W - L - R) / 2 : L + (i * (W - L - R)) / (n - 1)),
+          y = (v) => T + (1 - v) * (H - T - B),
+          step = Math.ceil(n / 12),
+          tx = "font-size:11px;fill:var(--mut)";
+        const grid = [0, 0.5, 1]
+          .map(
+            (g) =>
+              `<line x1="${L}" x2="${W - R}" y1="${y(g)}" y2="${y(g)}" style="stroke:var(--line)"/><text x="${L - 6}" y="${y(g) + 4}" text-anchor="end" style="${tx}">${g * 100}%</text>`,
+          )
+          .join("");
+        const line =
+          n > 1
+            ? `<polyline fill="none" points="${pts.map((q, i) => x(i) + "," + y(q[1])).join(" ")}" style="stroke:var(--topo);stroke-width:2.5"/>`
+            : "";
+        const dots = pts
+          .map(
+            (q, i) =>
+              `<circle cx="${x(i)}" cy="${y(q[1])}" r="4.5" style="fill:${bcol(q[1])};stroke:var(--card);stroke-width:2"/><text x="${x(i)}" y="${y(q[1]) - 9}" text-anchor="middle" style="font-size:11px;font-weight:600;fill:var(--ink)">${pct(q[1])}</text>` +
+              (i % step === 0
+                ? `<text x="${x(i)}" y="${H - 8}" text-anchor="middle" style="${tx}">${q[0]}</text>`
+                : ""),
+          )
+          .join("");
+        return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Evolução da pontuação média">${grid}${line}${dots}</svg>`;
+      }
       function home() {
-        const A = S.audits,
-          c = A.filter((a) => a.status === "concluida"),
-          sc = c.map(tScore).filter((x) => x != null),
-          avg = sc.length ? sc.reduce((s, x) => s + x, 0) / sc.length : null;
-        return `<h2>Página inicial</h2><p class="sub">Faça auditorias por planta, com checklist, observações e fotos.</p>
-  <div class="kpis">${kpi("Auditorias", A.length, "registradas neste navegador", "var(--lateral)")}${kpi("Em andamento", A.length - c.length, "ainda abertas", "var(--warn)")}${kpi("Concluídas", c.length, "finalizadas", "var(--good)")}
-  ${kpi("Plantas auditadas", new Set(A.map((a) => a.plant.toLowerCase())).size, "plantas diferentes", "var(--s1)")}${kpi("Pontuação média", pct(avg), "auditorias concluídas", bcol(avg))}</div>
+        const byReg = S.audits.filter((a) => !S.fReg || regOf(a) === S.fReg),
+          regs = [...new Set(S.audits.map(regOf))].sort((a, b) => a.localeCompare(b)),
+          units = [...new Set(byReg.map((a) => a.plant))].sort((a, b) => a.localeCompare(b));
+        if (S.fReg && !regs.includes(S.fReg)) S.fReg = "";
+        if (S.fUni && !units.includes(S.fUni)) S.fUni = "";
+        const fa = byReg.filter((a) => !S.fUni || a.plant === S.fUni),
+          c = fa.filter((a) => a.status === "concluida"),
+          L = latestOf(fa),
+          avg = avgOf(L.map(tScore));
+        const opt = (list, v) =>
+          list.map((r) => `<option ${r === v ? "selected" : ""}>${esc(r)}</option>`).join("");
+        let charts = "";
+        if (!L.length) {
+          charts = `<div class="card empty"><b>Sem resultados para exibir</b>Responda itens de uma auditoria para os gráficos aparecerem aqui.</div>`;
+        } else {
+          const byR = {};
+          L.forEach((a) => (byR[regOf(a)] = (byR[regOf(a)] || []).concat(a)));
+          const rk = Object.entries(byR)
+            .map(([r, l]) => [r + " (" + l.length + ")", avgOf(l.map(tScore))])
+            .sort((x, y) => y[1] - x[1]);
+          const mo = {};
+          fa.filter((a) => tScore(a) != null).forEach((a) =>
+            (mo[a.date.slice(0, 7)] = (mo[a.date.slice(0, 7)] || []).concat(tScore(a))),
+          );
+          const pts = Object.keys(mo)
+            .sort()
+            .map((k) => [k.slice(5) + "/" + k.slice(2, 4), avgOf(mo[k])]);
+          const cnt = { C: 0, P: 0, N: 0, NA: 0, "": 0 };
+          L.forEach((a) => AID.forEach((i) => a.items[i].r.forEach((q) => cnt[q.res || ""]++)));
+          const tot = Object.values(cnt).reduce((s, x) => s + x, 0);
+          const seg = Object.entries(RES).map(([k, v]) => [k, v[0], v[2]]).concat([["", "Sem resposta", "var(--line)"]]);
+          charts = `<div class="cols">
+  <div class="card"><h3>Pontuação média por área</h3>${AREAS.map((x) => barRow(x.nome, avgOf(L.map((a) => aScore(a, x.id))))).join("")}</div>
+  ${S.fUni ? "" : `<div class="card"><h3>Pontuação média por regional (nº de unidades)</h3>${rk.map(([n, v]) => barRow(n, v)).join("")}</div>`}
+  <div class="card"><h3>Evolução da pontuação média</h3>${lineChart(pts)}</div>
+  <div class="card"><h3>Distribuição das respostas</h3><div class="stack">${seg.map(([k, n, col]) => (cnt[k] ? `<i title="${n}: ${cnt[k]}" style="width:${(cnt[k] / tot) * 100}%;background:${col}"></i>` : "")).join("")}</div>
+  <div class="leg">${seg.map(([k, n, col]) => `<span><i style="background:${col}"></i>${n}: <b>${cnt[k]}</b> (${Math.round((cnt[k] / tot) * 100)}%)</span>`).join("")}</div>
+  <p class="sub" style="margin:10px 0 0">Considera a última auditoria de cada unidade.</p></div></div>`;
+        }
+        return `<h2>Página inicial</h2><p class="sub">Visão geral dos resultados das auditorias. Use os filtros para analisar por regional ou unidade.</p>
+  <div class="card"><div class="row"><label class="f" style="min-width:220px">Regional<select id="hReg"><option value="">Todas as regionais</option>${opt(regs, S.fReg)}</select></label>
+  <label class="f" style="min-width:260px">Unidade<select id="hUni"><option value="">Todas as unidades</option>${opt(units, S.fUni)}</select></label>
+  ${S.fReg || S.fUni ? `<button class="btn sec sm" data-act="clrF" style="align-self:flex-end">Limpar filtros</button>` : ""}</div></div>
+  <div class="kpis">${kpi("Auditorias", fa.length, "no filtro atual", "var(--lateral)")}${kpi("Em andamento", fa.length - c.length, "ainda abertas", "var(--warn)")}${kpi("Concluídas", c.length, "finalizadas", "var(--good)")}
+  ${kpi("Unidades auditadas", new Set(fa.map((a) => a.plant.toLowerCase())).size, "unidades diferentes", "var(--s1)")}${kpi("Pontuação média", pct(avg), "última auditoria por unidade", bcol(avg))}</div>
+  ${charts}
   <div class="card"><div class="row"><button class="btn" data-rota="nova-auditoria">+ Nova auditoria</button><button class="btn sec" data-rota="minhas-auditorias">Minhas auditorias</button></div></div>
-  <div class="card"><h3>Auditorias recentes</h3>${
-    A.length
-      ? `<div class="tw"><table><thead><tr><th>Planta</th><th>Data</th><th>Auditor</th><th>Status</th><th>Pontuação</th><th></th></tr></thead><tbody>${[
-          ...A,
-        ]
-          .sort((a, b) => b.updated - a.updated)
-          .slice(0, 6)
-          .map(arow)
-          .join("")}</tbody></table></div>`
-      : '<p class="sub" style="margin:0">Nenhuma auditoria ainda. Clique em “Nova auditoria” para começar.</p>'
-  }</div>
-  <div class="card"><h3>Onde ficam os dados</h3><p class="sub" style="margin:0">Auditorias e fotos ficam salvas neste navegador, neste aparelho. Para levar para outro aparelho ou juntar auditorias de várias pessoas, use <b>Exportar dados</b> (backup e relatório em Excel).</p></div>`;
+  <div class="card"><h3>Onde ficam os dados</h3><p class="sub" style="margin:0">Auditorias e fotos ficam salvas neste navegador, neste aparelho. Para levar para outro aparelho ou juntar auditorias de várias pessoas, use <b>Exportar dados</b> (backup e relatório em Excel).</p><p class="sub" style="margin:10px 0 0">Prefira sempre disponibilizar as evidências como um link externo a essa página. Dessa forma mantemos a informação arquivada com segurança.</p></div>`;
       }
       function nova() {
         const pl = plantsKnown();
         return `<h2>Nova auditoria</h2><p class="sub">Informe a planta e quem está auditando. As áreas ficam em AUDITAR, no menu.</p>
   <div class="card"><div class="form"><label class="f">Planta<input type="text" id="fPlant" list="pl" placeholder="Ex.: SP - Jundiaí Hotel" autocomplete="off"></label>
+  <label class="f">Regional<input type="text" id="fReg" list="rg" placeholder="Ex.: Sudeste" autocomplete="off"></label>
   <label class="f">Auditor<input type="text" id="fAud" placeholder="Seu nome" value="${esc(lastAud())}"></label>
   <label class="f">Data<input type="date" id="fDate" value="${new Date().toISOString().slice(0, 10)}"></label></div>
-  <datalist id="pl">${pl.map((p) => `<option value="${esc(p)}">`).join("")}</datalist>
+  <datalist id="rg">${[...new Set(S.audits.map((a) => a.region).filter(Boolean))].sort().map((r) => `<option value="${esc(r)}">`).join("")}</datalist><datalist id="pl">${pl.map((p) => `<option value="${esc(p)}">`).join("")}</datalist>
   <div class="row" style="margin-top:14px"><button class="btn" data-act="start">Iniciar auditoria</button></div></div>
   <div class="card"><h3>Plantas cadastradas</h3><p class="sub">Digite a planta acima, ou cadastre aqui para ela aparecer na lista de sugestões.</p><div class="chips">${S.plants.map((p) => `<span class="chip">${esc(p.name)}</span>`).join("") || '<span class="sub" style="margin:0">Nenhuma ainda.</span>'}</div>
   <div class="row"><input type="text" id="newPlant" placeholder="Nome da planta" style="max-width:300px"><button class="btn sec" data-act="addP">Cadastrar planta</button></div></div>`;
@@ -1534,7 +1769,7 @@
      .filter((l) => okUrl(l.url))
      .map(
        (l) =>
-         `<span class="lk"><a href="${esc(l.url)}" target="_blank" rel="noopener noreferrer">🔗 ${esc(l.label || host(l.url))}</a><button class="btn sm sec" data-act="rml" data-i="${i}" data-id="${l.id}" data-label="✕" aria-label="Remover link">✕</button></span>`,
+         `<span class="lk"><a href="${esc(l.url)}" target="_blank" rel="noopener noreferrer">🔗 ${esc(l.label || host(l.url))}</a><button class="btn sm sec" data-act="prev" data-i="${i}" data-id="${l.id}" aria-label="Pré-visualizar imagem" title="Pré-visualizar">👁</button><button class="btn sm sec" data-act="rml" data-i="${i}" data-id="${l.id}" data-label="✕" aria-label="Remover link">✕</button></span>`,
      )
      .join("")}</div>
    <div class="row" style="margin-top:8px"><input type="text" id="lk${i}" placeholder="Link da imagem (https://…)" style="flex:1;min-width:200px"><button class="btn sm" data-act="addl" data-i="${i}">Adicionar link</button></div></div>`,
@@ -1606,10 +1841,22 @@
             ),
           ),
         );
+        const lnk = [];
+        AREAS.forEach((x) =>
+          l.items[x.id].r.forEach((q, qi) =>
+            (q.links || []).forEach(
+              (k) =>
+                okUrl(k.url) && lnk.push([k.url, x.nome, qi + 1, q.q]),
+            ),
+          ),
+        );
+        const linksHtml = lnk.length
+          ? `<div class="lks" style="flex-direction:column;align-items:flex-start;margin-top:12px">${lnk.map(([u, ar, n, qt]) => `<span class="lk" style="border-radius:8px;padding:6px 6px 6px 10px;max-width:100%;align-items:flex-start"><span><a href="${esc(u)}" target="_blank" rel="noopener noreferrer">🔗 ${esc(host(u))}</a><br><span style="color:var(--mut)"><b>Tema:</b> ${esc(ar)} · <b>Pergunta ${n}:</b> ${esc(qt)}</span></span><button class="btn sm sec" data-act="prevL" data-url="${esc(u)}" title="Pré-visualizar" aria-label="Pré-visualizar imagem">👁</button></span>`).join("")}</div>`
+          : "";
         return `<h2>Unidade</h2><p class="sub">Histórico e fotos por planta</p><div class="card"><label class="f" style="max-width:360px">Planta<select id="selU">${pl.map((p) => `<option ${p === S.unit ? "selected" : ""}>${esc(p)}</option>`).join("")}</select></label></div>
   <div class="cols"><div class="card"><h3>Última auditoria · ${fmtD(l.date)}</h3>${AREAS.map((x) => `<div class="ar"><span>${x.nome}</span><div class="bar"><i style="width:${(aScore(l, x.id) || 0) * 100}%;background:${bcol(aScore(l, x.id))}"></i></div><b>${pct(aScore(l, x.id))}</b></div>`).join("")}<p class="sub" style="margin:10px 0 0">Pontuação geral: <b style="color:${bcol(tScore(l))}">${pct(tScore(l))}</b></p></div>
   <div class="card"><h3>Histórico</h3><div class="tw"><table><thead><tr><th>Data</th><th>Auditor</th><th>Status</th><th>Pontuação</th><th></th></tr></thead><tbody>${H.map((a) => `<tr><td>${fmtD(a.date)}</td><td>${esc(a.auditor)}</td><td>${pill(a)}</td><td><b style="color:${bcol(tScore(a))}">${pct(tScore(a))}</b></td><td><button class="btn sm" data-act="open" data-id="${a.id}">Abrir</button></td></tr>`).join("")}</tbody></table></div></div></div>
-  <div class="card"><h3>Fotos da última auditoria (${gal.length})</h3>${gal.length ? `<div class="gal">${gal.map(([p, c]) => `<figure><img src="${S.photos[p].data}" alt="${esc(c)}" data-act="lb" data-id="${p}"><figcaption title="${esc(c)}">${esc(c)}</figcaption></figure>`).join("")}</div>` : '<p class="sub" style="margin:0">Sem fotos nesta auditoria.</p>'}</div>`;
+  <div class="card"><h3>Fotos e links de imagem da última auditoria (${gal.length + lnk.length})</h3><p class="sub">${gal.length} ${gal.length === 1 ? "foto anexada" : "fotos anexadas"} e ${lnk.length} ${lnk.length === 1 ? "link de imagem" : "links de imagem"}${lnk.length ? " (imagens guardadas fora desta página)" : ""}.</p>${gal.length ? `<div class="gal">${gal.map(([p, c]) => `<figure><img src="${S.photos[p].data}" alt="${esc(c)}" data-act="lb" data-id="${p}"><figcaption title="${esc(c)}">${esc(c)}</figcaption></figure>`).join("")}</div>` : lnk.length ? "" : '<p class="sub" style="margin:0">Sem fotos nem links de imagem nesta auditoria.</p>'}${linksHtml}</div>`;
       }
       function exp() {
         return `<h2>Exportar dados</h2><p class="sub">Relatórios em Excel e backup dos dados deste navegador</p>
@@ -1617,12 +1864,80 @@
   <div class="card"><h3>Backup</h3><p class="sub">Guarda auditorias e fotos em um arquivo. Use para trocar de aparelho ou juntar auditorias de várias pessoas (restaurar soma ao que já existe).</p>
   <div class="row"><button class="btn" data-act="bak" ${S.audits.length ? "" : "disabled"}>Baixar backup (.json)</button><label class="btn sec" style="cursor:pointer">Restaurar backup<input type="file" accept=".json" hidden data-act="rest"></label></div></div>`;
       }
-      const help = () =>
-        `<h2>Ajuda</h2><div class="card"><p style="margin:0 0 8px"><b>1.</b> Clique em “Nova auditoria”, escolha a planta e informe o auditor.</p><p style="margin:0 0 8px"><b>2.</b> Em AUDITAR, percorra cada área: marque Conforme, Parcial, Não conforme ou N/A, escreva observações e adicione fotos (câmera, galeria, arrastar ou colar com Ctrl+V) ou links de imagem.</p><p style="margin:0 0 8px"><b>3.</b> Tudo é salvo automaticamente neste navegador.</p><p style="margin:0 0 8px"><b>4.</b> Em “Resumo da auditoria” veja a pontuação, conclua e baixe o relatório em Excel com as fotos.</p><p style="margin:0">Pontuação: Conforme = 100%, Parcial = 50%, Não conforme = 0%; N/A e itens sem resposta não entram.</p></div>`;
+
+      /* ===== Ajuda (abas: Auditoria, Temas, Como usar) ===== */
+      const comoUsar = () =>
+        `<h2>Ajuda · Como usar</h2><div class="card"><p style="margin:0 0 8px"><b>1.</b> Clique em “Nova auditoria”, escolha a planta e informe o auditor.</p><p style="margin:0 0 8px"><b>2.</b> Em AUDITAR, percorra cada área: marque Conforme, Parcial, Não conforme ou N/A, escreva observações e adicione fotos (câmera, galeria, arrastar ou colar com Ctrl+V) ou links de imagem.</p><p style="margin:0 0 8px"><b>3.</b> Tudo é salvo automaticamente neste navegador.</p><p style="margin:0 0 8px"><b>4.</b> Em “Resumo da auditoria” veja a pontuação, conclua e baixe o relatório em Excel com as fotos.</p><p style="margin:0">Pontuação: Conforme = 100%, Parcial = 50%, Não conforme = 0%; N/A e itens sem resposta não entram.</p></div>`;
+      const AJUDA_ABAS = [
+        "AUDITORIA",
+        "TEMAS",
+        "COMO USAR",
+        "PÁGINA 4",
+        "PÁGINA 5",
+      ];
+      const TEMAS = [
+        ["TOM", "boas práticas de preenchimento"],
+        ["PROCESSOS", "manutenções"],
+        ["CRÍTICOS", "manutenções em utilidades"],
+        ["CUSTOS", "gestão de custos"],
+        ["ESTOQUE", "gestão de estoque"],
+        ["TÉCNICO", "Formações e Aproveitamento"],
+      ];
+      /* Tema -> área da auditoria correspondente (mesma ordem de TEMAS) */
+      const TEMA_AREA = [
+        "tom",
+        "equipamentos-processo",
+        "equipamentos-criticos",
+        "custos",
+        "estoque",
+        "tecnico",
+      ];
+      /* Texto explicativo de cada tema: preencha aqui, por id da área. */
+      const TEMA_TEXTO = {
+        tom: "",
+        "equipamentos-processo":
+          "Nesse tema iremos auditar a rotina de manutenção dos equipamentos de processamento dos enxovais, que são: Extratora; Túnel de Lavagem; Secador; Alimentador; Calandra e Dobrador.\nEm cada um desses equipamentos serão verificadas se as manutenções preventivas, preditivas e corretivas, estão sendo realizadas conforme Plano Preventivo de Manutenção e como é Indicado na Metodologia do documento dos Incontornáveis da Manutenção.\nDetalhes dos itens auditados serão vistos na página referente a Equipamentos de Processo.",
+        "equipamentos-criticos": "",
+        custos: "",
+        estoque: "",
+        tecnico: "",
+      };
+      const temaDetalhe = () => {
+        const i = TEMA_AREA.indexOf(S.tema);
+        if (i < 0) return "";
+        const ar = AREAS.find((x) => x.id === S.tema),
+          t = TEMA_TEXTO[S.tema];
+        return `<div class="ajuda-box tema-detalhe"><h3>${esc(TEMAS[i][0])} · como é auditado</h3>
+    ${t ? t.split("\n").filter(Boolean).map((p) => `<p>${esc(p)}</p>`).join("") : `<p class="vazio">O texto explicativo deste tema será incluído.</p>`}
+    <h4>Itens verificados na auditoria</h4><ul>${ar.itens.map((q) => `<li>${esc(q)}</li>`).join("")}</ul>
+    <button class="btn sm" data-rota="${ar.id}">Abrir área ${esc(ar.nome)}</button></div>`;
+      };
+      const ajudaTabs = () => [
+        ...AJUDA_ABAS.map((n, i) => ({ id: "ajuda-" + (i + 1), n })),
+        { id: "ajuda-" + (AJUDA_ABAS.length + 1), n: "" },
+      ];
+      /* Para incluir novos textos ou imagens, acrescente entradas aqui. */
+      const AJUDA_CONTEUDO = {
+        "ajuda-1": () => `<h2>Ajuda · Auditoria de manutenção</h2>
+    <div class="ajuda-box"><p>A auditoria de manutenção avalia de forma sistemática e independente os processos, as rotinas e os resultados da área. Ela compara o que está sendo feito com o que foi planejado, com as normas e com as boas práticas. Assim, mostra se a manutenção cumpre seu papel de garantir a disponibilidade, a confiabilidade e a segurança dos ativos.</p></div>
+    <div class="ajuda-box"><h3>Objetivo</h3><p class="vazio">O texto do objetivo será incluído.</p></div>`,
+        "ajuda-2": () => `<h2>Ajuda · Temas</h2><p class="sub">Clique em um tema para ver como ele é auditado.</p><div class="temas-grade">${TEMAS.map(
+          ([t, d], i) =>
+            `<button class="tema" data-act="tema" data-id="${TEMA_AREA[i]}" aria-pressed="${S.tema === TEMA_AREA[i]}"><span class="t">${t}</span><span class="d">${d}</span></button>`,
+        ).join("")}</div>${temaDetalhe()}`,
+        "ajuda-3": () => comoUsar(),
+      };
+      const help = (h) => {
+        const f = AJUDA_CONTEUDO[h];
+        if (f) return f();
+        const n = +h.replace("ajuda-", "");
+        return `<h2>Ajuda · ${esc(AJUDA_ABAS[n - 1] || "Nova página")}</h2><p class="vazio">O conteúdo desta aba será incluído.</p>`;
+      };
 
       /* ===== roteador ===== */
       function render(keep) {
-        const h = location.hash.slice(1) || "pagina-inicial";
+        const h0 = location.hash.slice(1) || "pagina-inicial",
+          h = h0 === "ajuda" ? "ajuda-1" : h0;
         if (h.startsWith("auditoria-")) {
           const id = h.slice(10);
           if (S.audits.some((a) => a.id === id)) {
@@ -1633,10 +1948,15 @@
         }
         const a = cur(),
           isArea = AID.includes(h) || h === "resumo-auditoria",
+          isAj = h.startsWith("ajuda-"),
           cv = $("conteudo"),
           sy = cv.scrollTop;
         $("tituloPainel").textContent =
-          isArea && a ? a.plant + " · " + fmtD(a.date) : NOMES[h] || "";
+          isArea && a
+            ? a.plant + " · " + fmtD(a.date)
+            : isAj
+              ? "AJUDA"
+              : NOMES[h] || "";
         document
           .querySelectorAll(".item[data-rota]")
           .forEach((b) =>
@@ -1663,11 +1983,13 @@
                 })),
                 { id: "resumo-auditoria", n: "Resumo" },
               ]
-            : []
+            : isAj
+              ? ajudaTabs()
+              : []
           )
             .map(
               (t) =>
-                `<button class="aba" role="tab" data-rota="${t.id}" aria-selected="${t.id === h}">${t.n}${t.ok ? ' <span class="ok">✓</span>' : ""}</button>`,
+                `<button class="aba" role="tab" data-rota="${t.id}" aria-selected="${t.id === h}"${t.n ? "" : ' aria-label="Nova página"'}>${t.n}${t.ok ? ' <span class="ok">✓</span>' : ""}</button>`,
             )
             .join("") +
           `<span class="status">${S.audits.length} auditorias · salvas neste navegador${DB ? "" : " (modo temporário)"}</span>`;
@@ -1679,10 +2001,14 @@
           nacional: nac,
           unidade: uni,
           "exportar-dados": exp,
-          ajuda: help,
         };
-        cv.innerHTML = AID.includes(h) ? area(h) : (P[h] || home)();
-        document.title = (NOMES[h] || "Início") + " · Auditoria da Manutenção";
+        cv.innerHTML = AID.includes(h)
+          ? area(h)
+          : isAj
+            ? help(h)
+            : (P[h] || home)();
+        document.title =
+          (isAj ? "Ajuda" : NOMES[h] || "Início") + " · Auditoria da Manutenção";
         cv.scrollTop = keep ? sy : 0;
       }
       const done = (a, id) => {
@@ -1768,9 +2094,10 @@
         else if (act === "start") {
           const p = $("fPlant").value.trim(),
             au = $("fAud").value.trim(),
+            rg = $("fReg").value.trim(),
             d = $("fDate").value;
-          if (!p || !au || !d) {
-            toast("Preencha planta, auditor e data.", true);
+          if (!p || !rg || !au || !d) {
+            toast("Preencha planta, regional, auditor e data.", true);
             return;
           }
           try {
@@ -1793,6 +2120,7 @@
           const n = {
             id: uid(),
             plant: p,
+            region: rg,
             auditor: au,
             date: d,
             status: "andamento",
@@ -1839,6 +2167,20 @@
         } else if (act === "sum")
           summaryXlsx().catch((er) => toast("Erro: " + er.message, true));
         else if (act === "bak") backup();
+        else if (act === "prevL") linkPreview(b.dataset.url);
+        else if (act === "prev") {
+          const l = (a.items[h].r[i].links || []).find((x) => x.id === id);
+          if (l) linkPreview(l.url);
+        } else if (act === "clrF") {
+          S.fReg = "";
+          S.fUni = "";
+          render(true);
+        } else if (act === "tema") {
+          S.tema = S.tema === id ? "" : id;
+          render(true);
+          const d = document.querySelector(".tema-detalhe");
+          if (d) d.scrollIntoView({ behavior: "smooth", block: "nearest" });
+        }
       });
       document.addEventListener("input", (e) => {
         const t = e.target,
@@ -1850,6 +2192,10 @@
         } else if (t.dataset.f === "note") {
           a.items[h].note = t.value;
           saveSoon(a);
+        } else if (t.id === "fPlant") {
+          const m = S.audits.filter((x) => x.region && x.plant.toLowerCase() === t.value.trim().toLowerCase()).sort((x, y) => y.updated - x.updated)[0],
+            r = $("fReg");
+          if (m && r && !r.value) r.value = m.region;
         } else if (t.id === "qf") {
           S.filt = t.value;
           const p = t.selectionStart;
@@ -1875,6 +2221,13 @@
           render(true);
         } else if (t.id === "selU") {
           S.unit = t.value;
+          render(true);
+        } else if (t.id === "hReg") {
+          S.fReg = t.value;
+          S.fUni = "";
+          render(true);
+        } else if (t.id === "hUni") {
+          S.fUni = t.value;
           render(true);
         }
       });
