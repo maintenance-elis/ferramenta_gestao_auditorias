@@ -749,6 +749,94 @@
         border-radius: 4px;
       }
 
+      /* Calendário */
+      .cal-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        margin-bottom: 10px;
+      }
+      .cal-head h3 {
+        margin: 0;
+        font-size: 15px;
+        flex: 1;
+        text-align: center;
+      }
+      .cal-grid {
+        display: grid;
+        grid-template-columns: repeat(7, minmax(0, 1fr));
+        gap: 4px;
+      }
+      .cal-dow {
+        font-size: 11px;
+        font-weight: 700;
+        color: var(--mut);
+        text-align: center;
+        padding: 4px 0;
+      }
+      .cal-day {
+        min-height: 76px;
+        background: var(--fundo);
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        padding: 4px 5px;
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        font-size: 12px;
+        overflow: hidden;
+      }
+      .cal-day:hover {
+        border-color: var(--topo);
+      }
+      .cal-day[aria-pressed="true"] {
+        outline: 2px solid var(--lateral);
+      }
+      .cal-day.hoje .n {
+        background: var(--lateral);
+        color: #fff;
+        border-radius: 10px;
+        padding: 0 6px;
+        align-self: flex-start;
+      }
+      .cal-ev {
+        background: var(--topo);
+        color: #fff;
+        border-radius: 3px;
+        padding: 0 4px;
+        font-size: 11px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .cal-more {
+        font-size: 11px;
+        color: var(--mut);
+      }
+      .ev-list {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+      }
+      .ev-list li {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 8px;
+        padding: 6px 0;
+        border-bottom: 1px solid var(--line);
+      }
+      @media (max-width: 560px) {
+        .cal-day {
+          min-height: 54px;
+          padding: 2px 3px;
+        }
+        .cal-ev {
+          font-size: 9px;
+        }
+      }
+
       /* ===== Ajuda: caixas de texto e temas ===== */
       .ajuda-box {
         background: var(--card);
@@ -1054,21 +1142,22 @@
         },
         {
           itens: [
-            { id: "auditar", r: "AUDITAR", cab: 1 },
-            ...AREAS.map((a) => ({
-              id: a.id,
-              r: a.nome.toUpperCase(),
-              area: 1,
-            })),
+            { id: "auditar", r: "AUDITAR" },
             { id: "resumo-auditoria", r: "RESUMO DA AUDITORIA" },
           ],
         },
-        { itens: [{ id: "exportar-dados", r: "EXPORTAR DADOS" }] },
+        {
+          itens: [
+            { id: "calendarios", r: "AGENDA" },
+            { id: "exportar-dados", r: "EXPORTAR DADOS" },
+          ],
+        },
       ];
       // Mapa id -> nome da página (usado no título e na aba do navegador)
       const NOMES = { ajuda: "AJUDA" };
       // Preenche NOMES com os itens do menu
       MENU.forEach((g) => g.itens.forEach((i) => (NOMES[i.id] = i.r)));
+      AREAS.forEach((x) => (NOMES[x.id] = x.nome.toUpperCase())); // as áreas não estão mais no menu, mas mantêm o nome no título
       // Atalho para document.getElementById
       const $ = (id) => document.getElementById(id);
       // Escapa caracteres especiais de HTML (evita código injetado em textos)
@@ -1111,20 +1200,22 @@
         filt: "",
         st: "",
         unit: "",
+        cal: { events: [] },
       };
 
       /* ===== armazenamento local (IndexedDB) ===== */
       // Conexão com o banco local do navegador (IndexedDB)
       let DB = null;
       // Memória temporária, usada se o IndexedDB não estiver disponível
-      const mem = { audits: {}, photos: {}, plants: {} };
+      const mem = { audits: {}, photos: {}, plants: {}, cal: {} };
       // Abre (ou cria) o banco local com as tabelas audits, photos e plants
       const openDB = () =>
         new Promise((r) => {
           try {
-            const q = indexedDB.open("auditoria-manutencao", 1);
+            const q = indexedDB.open("auditoria-manutencao", 2);
             q.onupgradeneeded = () =>
-              ["audits", "photos", "plants"].forEach((s) =>
+              ["audits", "photos", "plants", "cal"].forEach((s) =>
+                !q.result.objectStoreNames.contains(s) &&
                 q.result.createObjectStore(s, { keyPath: "id" }),
               );
             q.onsuccess = () => r(q.result);
@@ -1605,6 +1696,7 @@
             audits: S.audits,
             photos: Object.values(S.photos),
             plants: S.plants,
+            cal: calRecs(),
           }),
         );
       // Restaura um backup JSON, somando ao que já existe
@@ -1640,6 +1732,18 @@
               S.plants.push(p);
               await put("plants", p);
             }
+          for (const r of j.cal || []) {
+            if (!r || typeof r.id !== "string") continue;
+            if (
+              /^\d{4}-\d{2}-\d{2}$/.test(r.date || "") &&
+              r.title &&
+              !S.cal.events.some((x) => x.id === r.id)
+            ) {
+              const ev = { id: r.id, date: r.date, title: String(r.title) };
+              S.cal.events.push(ev);
+              await put("cal", ev);
+            }
+          }
           toast(n + " auditorias restauradas.");
           render();
         } catch (e) {
@@ -1873,7 +1977,7 @@
           ref = S.plants.find(
             (p) => p.name.toLowerCase() === a.plant.toLowerCase(),
           );
-        return `<h2>${A.nome}</h2><p class="sub">${esc(a.plant)} · ${esc(a.auditor)} · ${fmtD(a.date)} · ${n}/${t} itens respondidos · pontuação da área: <b style="color:${bcol(aScore(a, id))}">${pct(aScore(a, id))}</b>${ref && ref.ref != null ? ` · score TIM de referência: ${pct(ref.ref)}` : ""}</p>
+        return `<h2>${A.nome}</h2><p class="sub">${esc(a.plant)} · ${esc(a.auditor)} · ${fmtD(a.date)} · ${n}/${t} itens respondidos · pontuação da área: <b style="color:${bcol(aScore(a, id))}">${pct(aScore(a, id))}</b>${ref && ref.ref != null ? ` · score TIM de referência: ${pct(ref.ref)}` : ""}</p>${temaBox(id)}
   ${d.r
     .map(
       (
@@ -2033,6 +2137,11 @@
         estoque: "",
         tecnico: "",
       };
+      // Caixa 'Sobre este tema' exibida no topo de cada aba da auditoria (texto vem de TEMA_TEXTO)
+      const temaBox = (id) => {
+        const t = TEMA_TEXTO[id];
+        return `<div class="ajuda-box tema-detalhe" style="margin-top:0"><h3>Sobre este tema</h3>${t ? t.split("\n").filter(Boolean).map((p) => `<p>${esc(p)}</p>`).join("") : '<p class="vazio">O texto explicativo deste tema será incluído.</p>'}</div>`;
+      };
       // Quadro explicativo do tema clicado: texto + itens verificados + atalho
       const temaDetalhe = () => {
         const i = TEMA_AREA.indexOf(S.tema);
@@ -2068,11 +2177,95 @@
         return `<h2>Ajuda · ${esc(AJUDA_ABAS[n - 1] || "Nova página")}</h2><p class="vazio">O conteúdo desta aba será incluído.</p>`;
       };
 
+      /* ===== Agenda (abas provisórias; a função de cada uma será definida depois) ===== */
+      // Nomes das abas da página Agenda (a última, em branco, é uma aba extra)
+      const CAL_ABAS = ["CALENDÁRIO", "PÁGINA 2", "PÁGINA 3", "PÁGINA 4", "PÁGINA 5"];
+      // Abas da parte de baixo quando a Agenda está aberta
+      const calTabs = () => [
+        ...CAL_ABAS.map((n, i) => ({ id: "calendarios-" + (i + 1), n })),
+        { id: "calendarios-" + (CAL_ABAS.length + 1), n: "" },
+      ];
+      // Conteúdo de cada aba da Agenda (por enquanto, aviso de página em construção)
+      const calendarios = (h) => {
+        const n = +h.replace("calendarios-", "");
+        if (n === 1) return calPagina();
+        return `<h2>Agenda · ${esc(CAL_ABAS[n - 1] || "Nova página")}</h2><p class="sub">Esta aba ainda será estruturada.</p><div class="card empty"><b>Em construção</b>O conteúdo desta aba será incluído.</div>`;
+      };
+
+      // ----- Calendário: estado e funções (eventos e texto ficam salvos no navegador) -----
+      const MESES_PT = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
+      // Monta uma data AAAA-MM-DD (mês de 0 a 11)
+      const isoD = (y, m, d) =>
+        y + "-" + String(m + 1).padStart(2, "0") + "-" + String(d).padStart(2, "0");
+      // Data de hoje no formato AAAA-MM-DD
+      const hojeISO = () => {
+        const t = new Date();
+        return isoD(t.getFullYear(), t.getMonth(), t.getDate());
+      };
+      // Registros do calendário para o backup: texto explicativo + eventos
+      const calRecs = () => [...S.cal.events];
+      // Avança (+1) ou volta (-1) um mês na visualização do calendário
+      const calShift = (dir) => {
+        let { y, m } = S.calView;
+        m += dir;
+        if (m < 0) {
+          m = 11;
+          y--;
+        }
+        if (m > 11) {
+          m = 0;
+          y++;
+        }
+        S.calView = { y, m };
+      };
+      // Aba CALENDÁRIO: texto explicativo e eventos à esquerda, calendário do mês à direita
+      function calPagina() {
+        const t = new Date();
+        if (!S.calView) S.calView = { y: t.getFullYear(), m: t.getMonth() };
+        const { y, m } = S.calView,
+          hoje = hojeISO(),
+          sel = S.calSel || hoje,
+          evs = S.cal.events,
+          pref = isoD(y, m, 1).slice(0, 7),
+          byDay = {};
+        evs.forEach((e) => (byDay[e.date] = (byDay[e.date] || []).concat(e)));
+        const first = new Date(y, m, 1).getDay(),
+          nd = new Date(y, m + 1, 0).getDate();
+        let cells = "";
+        for (let i = 0; i < first; i++) cells += "<div></div>";
+        for (let d = 1; d <= nd; d++) {
+          const iso = isoD(y, m, d),
+            es = byDay[iso] || [];
+          cells += `<button class="cal-day${iso === hoje ? " hoje" : ""}" data-act="calDay" data-d="${iso}" aria-pressed="${iso === sel}" aria-label="${d} de ${MESES_PT[m]}${es.length ? ", " + es.length + " evento(s)" : ""}"><span class="n">${d}</span>${es.slice(0, 2).map((e) => `<span class="cal-ev" title="${esc(e.title)}">${esc(e.title)}</span>`).join("")}${es.length > 2 ? `<span class="cal-more">+${es.length - 2} mais</span>` : ""}</button>`;
+        }
+        const mes = evs
+          .filter((e) => e.date.startsWith(pref))
+          .sort((a, b) => a.date.localeCompare(b.date) || a.title.localeCompare(b.title));
+        const lista = mes.length
+          ? `<ul class="ev-list">${mes.map((e) => `<li><span><b>${fmtD(e.date).slice(0, 5)}</b> · ${esc(e.title)}</span><button class="btn sm sec" data-act="calRm" data-id="${e.id}" data-label="Excluir">Excluir</button></li>`).join("")}</ul>`
+          : '<p class="sub" style="margin:0">Nenhum evento neste mês.</p>';
+        return `<h2>Agenda · CALENDÁRIO</h2><p class="sub">Adicione eventos e navegue pelos meses.</p>
+  <div class="cols"><div class="card"><h3>Adicionar evento</h3>
+  <div class="form"><label class="f">Data<input type="date" id="calDate" value="${sel}"></label>
+  <label class="f">Evento<input type="text" id="calTitle" placeholder="Ex.: Reunião de análise de resultados" value="${esc(S.calDraft || "")}"></label></div>
+  <div class="row" style="margin-top:10px"><button class="btn" data-act="calAdd">Adicionar ao calendário</button></div>
+  <h3 style="margin-top:18px">Eventos de ${MESES_PT[m]} de ${y}</h3>${lista}</div>
+  <div class="card"><div class="cal-head"><button class="btn sec sm" data-act="calPrev" aria-label="Mês anterior">‹</button><h3>${MESES_PT[m]} ${y}</h3><button class="btn sec sm" data-act="calNext" aria-label="Próximo mês">›</button></div>
+  <div class="row" style="margin-bottom:10px"><button class="btn sec sm" data-act="calHoje">Hoje</button></div>
+  <div class="cal-grid">${["D", "S", "T", "Q", "Q", "S", "S"].map((x) => `<div class="cal-dow">${x}</div>`).join("")}${cells}</div></div></div>`;
+      }
+
       /* ===== roteador ===== */
       // Roteador: lê o endereço (#página) e desenha menu, abas e conteúdo
       function render(keep) {
         const h0 = location.hash.slice(1) || "pagina-inicial",
-          h = h0 === "ajuda" ? "ajuda-1" : h0;
+          h = h0 === "ajuda" ? "ajuda-1" : h0 === "calendarios" ? "calendarios-1" : h0;
+        if (AID.includes(h)) S.lastArea = h; // lembra a última área aberta
+        if (h === "auditar") {
+          // AUDITAR abre a última área usada (ou TOM), com as abas dos temas
+          location.replace("#" + (S.lastArea || "tom"));
+          return;
+        }
         if (h.startsWith("auditoria-")) {
           const id = h.slice(10);
           if (S.audits.some((a) => a.id === id)) {
@@ -2084,6 +2277,7 @@
         const a = cur(),
           isArea = AID.includes(h) || h === "resumo-auditoria",
           isAj = h.startsWith("ajuda-"),
+          isCal = h.startsWith("calendarios-"),
           cv = $("conteudo"),
           sy = cv.scrollTop;
         $("tituloPainel").textContent =
@@ -2091,11 +2285,11 @@
             ? a.plant + " · " + fmtD(a.date)
             : isAj
               ? "AJUDA"
-              : NOMES[h] || "";
+              : isCal ? "AGENDA" : NOMES[h] || "";
         document
           .querySelectorAll(".item[data-rota]")
           .forEach((b) =>
-            b.dataset.rota === h
+            b.dataset.rota === (isCal ? "calendarios" : AID.includes(h) ? "auditar" : h)
               ? b.setAttribute("aria-current", "page")
               : b.removeAttribute("aria-current"),
           );
@@ -2109,18 +2303,20 @@
                 : "";
         });
         $("abas").innerHTML =
-          (isArea && a
+          (isArea
             ? [
                 ...AREAS.map((x) => ({
                   id: x.id,
                   n: x.nome,
-                  ok: done(a, x.id),
+                  ok: a && done(a, x.id),
                 })),
                 { id: "resumo-auditoria", n: "Resumo" },
               ]
             : isAj
               ? ajudaTabs()
-              : []
+              : isCal
+                ? calTabs()
+                : []
           )
             .map(
               (t) =>
@@ -2141,9 +2337,9 @@
           ? area(h)
           : isAj
             ? help(h)
-            : (P[h] || home)();
+            : isCal ? calendarios(h) : (P[h] || home)();
         document.title =
-          (isAj ? "Ajuda" : NOMES[h] || "Início") + " · Auditoria da Manutenção";
+          (isAj ? "Ajuda" : isCal ? "Agenda" : NOMES[h] || "Início") + " · Auditoria da Manutenção";
         cv.scrollTop = keep ? sy : 0;
       }
       // Indica se todos os itens de uma área foram respondidos (✓ na aba)
@@ -2309,6 +2505,40 @@
         else if (act === "prev") {  // Pré-visualiza um link (dentro do item)
           const l = (a.items[h].r[i].links || []).find((x) => x.id === id);
           if (l) linkPreview(l.url);
+        } else if (act === "calPrev") {
+          calShift(-1);
+          render(true);
+        } else if (act === "calNext") {
+          calShift(1);
+          render(true);
+        } else if (act === "calHoje") {
+          S.calView = null;
+          S.calSel = hojeISO();
+          render(true);
+        } else if (act === "calDay") {
+          S.calSel = b.dataset.d;
+          render(true);
+        } else if (act === "calAdd") {
+          const dt = $("calDate").value,
+            ttl = $("calTitle").value.trim();
+          if (!dt || !ttl) {
+            toast("Informe a data e o evento.", true);
+            return;
+          }
+          const ev = { id: "ev-" + uid(), date: dt, title: ttl };
+          S.cal.events.push(ev);
+          await put("cal", ev);
+          S.calDraft = "";
+          S.calSel = dt;
+          S.calView = { y: +dt.slice(0, 4), m: +dt.slice(5, 7) - 1 };
+          toast("Evento adicionado.");
+          render(true);
+        } else if (act === "calRm") {
+          arm(b, async () => {
+            S.cal.events = S.cal.events.filter((x) => x.id !== id);
+            await del("cal", id);
+            render(true);
+          });
         } else if (act === "clrF") {  // Limpa os filtros da página inicial
           S.fReg = "";
           S.fUni = "";
@@ -2331,6 +2561,8 @@
         } else if (t.dataset.f === "note") {
           a.items[h].note = t.value;
           saveSoon(a);
+        } else if (t.id === "calTitle") {
+          S.calDraft = t.value;
         } else if (t.id === "fPlant") {
           const m = S.audits.filter((x) => x.region && x.plant.toLowerCase() === t.value.trim().toLowerCase()).sort((x, y) => y.updated - x.updated)[0],
             r = $("fReg");
@@ -2362,6 +2594,8 @@
         } else if (t.id === "selU") {
           S.unit = t.value;
           render(true);
+        } else if (t.id === "calDate") {
+          S.calSel = t.value;
         } else if (t.id === "hReg") {
           S.fReg = t.value;
           S.fUni = "";
@@ -2436,6 +2670,7 @@
         DB = await openDB();
         S.audits = await all("audits");
         S.plants = await all("plants");
+        S.cal.events = (await all("cal")).filter((r) => r.date && r.title);
         (await all("photos")).forEach((p) => (S.photos[p.id] = p));
         if (!DB)
           toast(
