@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="pt-BR">
-<!-- AUDITORIA DA MANUTENÇÃO: arquivo único (HTML + CSS + JavaScript). Os dados ficam salvos no navegador (o dado fica salvo no navegador usado)  (IndexedDB). Ordem: estilos, estrutura da página, dados e funções, páginas, roteador e eventos. -->
+<!-- AUDITORIA DA MANUTENÇÃO: arquivo único (HTML + CSS + JavaScript). Os dados ficam salvos no navegador (IndexedDB). Ordem: estilos, estrutura da página, dados e funções, páginas, roteador e eventos. -->
   <head>
     <meta charset="UTF-8" />
     <meta
@@ -866,6 +866,30 @@
         margin-top: 18px;
         border-left-color: var(--topo);
       }
+      /* Quadros informativos das abas da auditoria (mesmo visual dos quadros de Temas, sem clique) */
+      .tema.estatico {
+        cursor: default;
+      }
+      .tema.estatico:hover {
+        transform: none;
+        box-shadow: var(--sh);
+        border-color: var(--line);
+        border-top-color: var(--lateral);
+      }
+      .quadros {
+        margin-bottom: 18px;
+      }
+      .temas-grade.quadros {
+        grid-template-columns: repeat(5, 170px); /* 5 quadros na primeira linha, o restante embaixo */
+      }
+      .quadros-tit {
+        margin: 0 0 10px;
+        font-size: 13px;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        color: var(--mut);
+        font-weight: 600;
+      }
       .tema-detalhe p + p {
         margin-top: 10px;
       }
@@ -1034,7 +1058,7 @@
           <span class="painel" id="tituloPainel"></span>
           <span class="sp"></span>
           <button class="tb solid" data-rota="nova-auditoria">
-            + Nova auditoria
+            + NOVA AUDITORIA
           </button>
           <button class="tb hide-m" data-rota="ajuda">AJUDA</button>
         </header>
@@ -1066,27 +1090,17 @@
         },
         {
           id: "equipamentos-processo",
-          nome: "Equipamentos processo",
-          itens: [
-            "Os equipamentos de processo estão identificados e cadastrados",
-            "Há planos de lubrificação e inspeção definidos",
-            "As condições básicas (limpeza, vazamentos, fixações) estão adequadas",
-            "Paradas e falhas são registradas com causa",
-          ],
+          nome: "EQUIPAMENTOS PROCESSO",
+          itens: [],
         },
         {
           id: "equipamentos-criticos",
-          nome: "Equipamentos críticos",
-          itens: [
-            "A lista de equipamentos críticos está definida e atualizada",
-            "Existem planos específicos de manutenção preditiva ou inspeção",
-            "Há sobressalentes críticos disponíveis",
-            "As falhas dos equipamentos críticos têm análise de causa raiz",
-          ],
+          nome: "EQUIPAMENTOS CRÍTICOS",
+          itens: [],
         },
         {
           id: "custos",
-          nome: "Custos",
+          nome: "CUSTOS",
           itens: [
             "O orçamento de manutenção é acompanhado mensalmente",
             "Custos por equipamento ou área são apropriados",
@@ -1096,7 +1110,7 @@
         },
         {
           id: "estoque",
-          nome: "Estoque",
+          nome: "ESTOQUE",
           itens: [
             "O almoxarifado está organizado e identificado",
             "O inventário é realizado e acurado",
@@ -1106,7 +1120,7 @@
         },
         {
           id: "tecnico",
-          nome: "Técnico",
+          nome: "TÉCNICO",
           itens: [
             "A equipe tem treinamentos e habilidades mapeados",
             "Procedimentos e padrões estão disponíveis no local de trabalho",
@@ -1136,7 +1150,7 @@
         {
           itens: [
             { id: "resultados", r: "RESULTADOS", cab: 1 },
-            { id: "nacional", r: "NACIONAL" },
+            { id: "dashboard", r: "DASHBOARD" },
             { id: "unidade", r: "UNIDADE" },
           ],
         },
@@ -1282,6 +1296,13 @@
       /* ===== cálculo ===== */
       // Auditoria atualmente aberta
       const cur = () => S.audits.find((a) => a.id === S.cur);
+      // Páginas de equipamento (#eq-...) gravam seus itens na área Equipamentos processo
+      const areaOf = (h) => (h.startsWith("eq-") ? (EQUIP[h.slice(3)] || {}).area || "equipamentos-processo" : h);
+      // Equipamento da página aberta (ou null)
+      const eqCur = () => {
+        const h = location.hash.slice(1);
+        return h.startsWith("eq-") ? h.slice(3) : null;
+      };
       // Nota de uma área: média dos itens respondidos (ignora N/A e sem resposta)
       function aScore(a, id) {
         const it = a.items[id].r.filter((x) => x.res && x.res !== "NA");
@@ -1599,7 +1620,7 @@
         AREAS.forEach((x) => {
           a.items[x.id].r.forEach((q) =>
             wi.addRow([
-              x.nome,
+              x.nome + (q.eq && EQUIP[q.eq] ? " · " + EQUIP[q.eq].nome : ""),
               q.q,
               q.res ? RES[q.res][0] : "Não respondido",
               q.obs,
@@ -1929,18 +1950,53 @@
   <div class="card"><div class="row"><button class="btn" data-rota="nova-auditoria">+ Nova auditoria</button><button class="btn sec" data-rota="minhas-auditorias">Minhas auditorias</button></div></div>
   <div class="card"><h3>Onde ficam os dados</h3><p class="sub" style="margin:0">Auditorias e fotos ficam salvas neste navegador, neste aparelho. Para levar para outro aparelho ou juntar auditorias de várias pessoas, use <b>Exportar dados</b> (backup e relatório em Excel).</p><p class="sub" style="margin:10px 0 0">Prefira sempre disponibilizar as evidências como um link externo a essa página. Dessa forma mantemos a informação arquivada com segurança.</p></div>`;
       }
-      // Página Nova auditoria: formulário e plantas cadastradas
+      // Referência de filiais (planilha Filiais.xlsx): [REGIÃO (coluna F), FILIAL UPSIM (coluna B), UF]
+      const FILIAIS = [
+        ["CENTRO-OESTE", "ANAPOLIS", "GO"],
+        ["CENTRO-OESTE", "BRASILIA", "DF"],
+        ["NORDESTE", "EUSEBIO", "CE"],
+        ["NORDESTE", "PACO DO LUMIAR", "MA"],
+        ["NORDESTE", "PAULISTA", "PE"],
+        ["NORDESTE", "SAUIPE", "BA"],
+        ["SUDESTE", "BOA ESPERANCA", "SP"],
+        ["SUDESTE", "CEDRAL", "SP"],
+        ["SUDESTE", "DOM SILVERIO", "MG"],
+        ["SUDESTE", "ENGENHO NOGUEIRA", "MG"],
+        ["SUDESTE", "JARDINÓPOLIS", "SP"],
+        ["SUDESTE", "SERRA", "ES"],
+        ["SUDESTE", "XEREM", "RJ"],
+        ["SUL", "ALMIRANTE TAMANDARE", "PR"],
+        ["SUL", "ARAQUARI", "SC"],
+        ["SUL", "CASCA", "RS"],
+        ["SUL", "CASCAVEL", "PR"],
+        ["SUL", "MARINGA", "PR"],
+        ["SUL", "PALHOCA", "SC"],
+        ["SUL", "PONTA GROSSA", "PR"],
+        ["SUL", "SAO JOSE 01", "SC"],
+        ["SUL", "SAO JOSE DOS PINHAIS", "PR"],
+        ["SÃO PAULO", "CAIEIRAS", "SP"],
+        ["SÃO PAULO", "DIADEMA", "SP"],
+        ["SÃO PAULO", "JUNDIAI HOSPITALAR", "SP"],
+        ["SÃO PAULO", "JUNDIAI HOTEL", "SP"],
+        ["SÃO PAULO", "JUNDIAI SHOP TOWELS", "SP"],
+        ["SÃO PAULO", "JUNDIAI UNIFORMES", "SP"],
+        ["SÃO PAULO", "PIRACICABA", "SP"],
+        ["SÃO PAULO", "SANTANA", "SP"]
+      ];
+      // Regionais disponíveis (valores únicos da coluna REGIÃO)
+      const REGIOES = [...new Set(FILIAIS.map((f) => f[0]))].sort((a, b) => a.localeCompare(b));
+      // Página Nova auditoria: Regional -> Planta -> Auditor -> Data (as listas vêm da planilha Filiais)
       function nova() {
-        const pl = plantsKnown();
-        return `<h2>Nova auditoria</h2><p class="sub">Informe a planta e quem está auditando. As áreas ficam em AUDITAR, no menu.</p>
-  <div class="card"><div class="form"><label class="f">Planta<input type="text" id="fPlant" list="pl" placeholder="Ex.: SP - Jundiaí Hotel" autocomplete="off"></label>
-  <label class="f">Regional<input type="text" id="fReg" list="rg" placeholder="Ex.: Sudeste" autocomplete="off"></label>
-  <label class="f">Auditor<input type="text" id="fAud" placeholder="Seu nome" value="${esc(lastAud())}"></label>
-  <label class="f">Data<input type="date" id="fDate" value="${new Date().toISOString().slice(0, 10)}"></label></div>
-  <datalist id="rg">${[...new Set(S.audits.map((a) => a.region).filter(Boolean))].sort().map((r) => `<option value="${esc(r)}">`).join("")}</datalist><datalist id="pl">${pl.map((p) => `<option value="${esc(p)}">`).join("")}</datalist>
-  <div class="row" style="margin-top:14px"><button class="btn" data-act="start">Iniciar auditoria</button></div></div>
-  <div class="card"><h3>Plantas cadastradas</h3><p class="sub">Digite a planta acima, ou cadastre aqui para ela aparecer na lista de sugestões.</p><div class="chips">${S.plants.map((p) => `<span class="chip">${esc(p.name)}</span>`).join("") || '<span class="sub" style="margin:0">Nenhuma ainda.</span>'}</div>
-  <div class="row"><input type="text" id="newPlant" placeholder="Nome da planta" style="max-width:300px"><button class="btn sec" data-act="addP">Cadastrar planta</button></div></div>`;
+        if (!S.nova) S.nova = { reg: "", plant: "", aud: lastAud(), date: new Date().toISOString().slice(0, 10) };
+        const n = S.nova,
+          plantas = FILIAIS.filter((f) => f[0] === n.reg).map((f) => f[1]).sort((a, b) => a.localeCompare(b));
+        const opt = (list, v) => list.map((x) => `<option ${x === v ? "selected" : ""}>${esc(x)}</option>`).join("");
+        return `<h2>NOVA AUDITORIA</h2><p class="sub">Escolha a regional e a planta, e informe quem está auditando. As áreas ficam em AUDITAR, no menu.</p>
+  <div class="card"><div class="form"><label class="f">Regional<select id="fReg"><option value="">Selecione a regional</option>${opt(REGIOES, n.reg)}</select></label>
+  <label class="f">Planta<select id="fPlant" ${n.reg ? "" : "disabled"}><option value="">${n.reg ? "Selecione a planta" : "Selecione a regional primeiro"}</option>${opt(plantas, n.plant)}</select></label>
+  <label class="f">Auditor<input type="text" id="fAud" placeholder="Seu nome" value="${esc(n.aud)}"></label>
+  <label class="f">Data<input type="date" id="fDate" value="${n.date}"></label></div>
+  <div class="row" style="margin-top:14px"><button class="btn" data-act="start">Iniciar auditoria</button></div></div>`;
       }
       // Último nome de auditor usado (guardado no navegador)
       const lastAud = () => {
@@ -1968,22 +2024,22 @@
   ${l.length ? `<div class="tw"><table><thead><tr><th>Planta</th><th>Data</th><th>Auditor</th><th>Status</th><th>Pontuação</th><th></th></tr></thead><tbody>${l.map(arow).join("")}</tbody></table></div>` : '<p class="sub" style="margin:0">Nenhuma auditoria encontrada.</p>'}</div>`;
       }
       // Página de uma área: checklist com resposta, observação, fotos e links
-      function area(id) {
+      function area(id, eq) {
         const a = cur();
         if (!a) return noAudit();
         const A = AREAS.find((x) => x.id === id),
           d = a.items[id],
-          [n, t] = prog(a, id),
+          [n, t] = eq ? progEq(a, id, eq) : prog(a, id),
           ref = S.plants.find(
             (p) => p.name.toLowerCase() === a.plant.toLowerCase(),
           );
-        return `<h2>${A.nome}</h2><p class="sub">${esc(a.plant)} · ${esc(a.auditor)} · ${fmtD(a.date)} · ${n}/${t} itens respondidos · pontuação da área: <b style="color:${bcol(aScore(a, id))}">${pct(aScore(a, id))}</b>${ref && ref.ref != null ? ` · score TIM de referência: ${pct(ref.ref)}` : ""}</p>${temaBox(id)}
-  ${d.r
+        return `${eq ? '<button class="btn sec sm" data-rota="' + id + '" style="margin-bottom:10px">← ' + esc(A.nome) + "</button>" : ""}<h2>${eq ? esc(EQUIP[eq].nome) : A.nome}</h2><p class="sub">${esc(a.plant)} · ${esc(a.auditor)} · ${fmtD(a.date)}${AREA_QUADROS[id] && !eq ? "" : ` · ${n}/${t} itens respondidos · pontuação da área: <b style="color:${bcol(aScore(a, id))}">${pct(aScore(a, id))}</b>`}${ref && ref.ref != null ? ` · score TIM de referência: ${pct(ref.ref)}` : ""}</p>${eq ? eqBox(eq) : temaBox(id) + quadrosBox(id)}
+  ${AREA_QUADROS[id] && !eq ? "" : d.r
     .map(
       (
         q,
         i,
-      ) => `<div class="card q ${q.res}" data-q="${i}"><div class="qt"><span>${i + 1}. ${esc(q.q)}</span>${q.custom ? `<button class="btn sm sec" data-act="rmq" data-i="${i}" data-label="Remover">Remover</button>` : ""}</div>
+      ) => eq && q.eq !== eq ? "" : `<div class="card q ${q.res}" data-q="${i}"><div class="qt"><span>${eq ? d.r.slice(0, i + 1).filter((z) => z.eq === eq).length : i + 1}. ${esc(q.q)}${q.nv ? ` <span class="pill" style="background:var(--topo);margin-left:6px;white-space:nowrap">${esc(q.nv)}</span>` : ""}</span>${q.custom ? `<button class="btn sm sec" data-act="rmq" data-i="${i}" data-label="Remover">Remover</button>` : ""}</div>
    <div class="resp">${Object.entries(RES)
      .map(
        ([k, v]) =>
@@ -2003,8 +2059,8 @@
    <div class="row" style="margin-top:8px"><input type="text" id="lk${i}" placeholder="Link da imagem (https://…)" style="flex:1;min-width:200px"><button class="btn sm" data-act="addl" data-i="${i}">Adicionar link</button></div></div>`,
     )
     .join("")}
-  <div class="card"><div class="row"><input type="text" id="newq" placeholder="Adicionar um item a esta área…" style="flex:1;min-width:200px"><button class="btn" data-act="addq">Adicionar item</button></div></div>
-  <div class="card"><h3>Observações gerais da área</h3><textarea data-f="note" placeholder="Pontos fortes, riscos e recomendações desta área…">${esc(d.note)}</textarea></div>`;
+  ${AREA_QUADROS[id] && !eq ? "" : '<div class="card"><div class="row"><input type="text" id="newq" placeholder="Adicionar um item a esta área…" style="flex:1;min-width:200px"><button class="btn" data-act="addq">Adicionar item</button></div></div>'}
+  ${eq ? "" : `<div class="card"><h3>Observações gerais da área</h3><textarea data-f="note" placeholder="Pontos fortes, riscos e recomendações desta área…">${esc(d.note)}</textarea></div>`}`;
       }
       // Página Resumo da auditoria: nota, pontos de atenção e conclusão
       function resumo() {
@@ -2014,7 +2070,7 @@
           aten = [];
         AREAS.forEach((x) =>
           a.items[x.id].r.forEach((q) => {
-            if (q.res === "N") aten.push([x.nome, q]);
+            if (q.res === "N") aten.push([q.eq && EQUIP[q.eq] ? x.nome + " · " + EQUIP[q.eq].nome : x.nome, q]);
           }),
         );
         const tot = AID.reduce((s, i) => s + a.items[i].r.length, 0),
@@ -2027,25 +2083,30 @@
   <div class="card"><div class="row">${a.status === "concluida" ? `<button class="btn sec" data-act="reopen">Reabrir auditoria</button>` : `<button class="btn" data-act="finish">Concluir auditoria</button>`}<button class="btn sec" data-act="rep" data-id="${a.id}">Baixar relatório (.xlsx)</button></div>
   ${resp < tot && a.status !== "concluida" ? `<p class="sub" style="margin:10px 0 0">Ainda há ${tot - resp} itens sem resposta. Você pode concluir assim mesmo; a pontuação considera só os respondidos.</p>` : ""}</div>`;
       }
-      // Página Nacional: ranking de plantas e média por área
-      function nac() {
-        const L = latest();
-        if (!L.length)
-          return (
-            `<h2>Nacional</h2><p class="sub">Consolidado das plantas auditadas</p>` +
-            noAudit()
-          );
-        const o = [...L].sort((a, b) => tScore(b) - tScore(a)),
-          sc = L.map(tScore),
-          avg = sc.reduce((s, x) => s + x, 0) / sc.length;
-        return `<h2>Nacional</h2><p class="sub">Última auditoria de cada planta</p><div class="kpis">${kpi("Plantas auditadas", L.length, "com pontuação", "var(--lateral)")}${kpi("Pontuação média", pct(avg), "média das plantas", bcol(avg))}${kpi("Melhor planta", pct(tScore(o[0])), esc(o[0].plant), "var(--good)")}${kpi("Menor pontuação", pct(tScore(o[o.length - 1])), esc(o[o.length - 1].plant), "var(--bad)")}</div>
-  <div class="cols"><div class="card"><h3>Ranking de plantas</h3>${o.map((a) => `<div class="ar" style="grid-template-columns:minmax(100px,1.4fr) 2fr 52px"><span title="${esc(a.plant)}" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(a.plant)}</span><div class="bar"><i style="width:${tScore(a) * 100}%;background:${bcol(tScore(a))}"></i></div><b>${pct(tScore(a))}</b></div>`).join("")}</div>
-  <div class="card"><h3>Média por área</h3>${AREAS.map((x) => {
-    const v = L.map((a) => aScore(a, x.id)).filter((z) => z != null),
-      m = v.length ? v.reduce((s, z) => s + z, 0) / v.length : null;
-    return `<div class="ar"><span>${x.nome}</span><div class="bar"><i style="width:${(m || 0) * 100}%;background:${bcol(m)}"></i></div><b>${pct(m)}</b></div>`;
-  }).join("")}</div></div>`;
-      }
+      // Lista de UFs (usada no campo UF das unidades)
+      const UFS = ["AC", "AL", "AP", "AM", "BA", "CE", "DF", "ES", "GO", "MA", "MT", "MS", "MG", "PA", "PB", "PR", "PE", "PI", "RJ", "RN", "RS", "RO", "RR", "SC", "SP", "SE", "TO"];
+      const ufOpts = (sel) => UFS.map((u) => `<option ${u === sel ? "selected" : ""}>${u}</option>`).join("");
+      // UF de uma unidade: cadastro da planta, auditorias ou prefixo do nome (ex.: "SP - Jundiaí")
+      const ufOf = (name) => {
+        const k = String(name || "").toLowerCase(),
+          pl = S.plants.find((x) => x.id === k && x.uf);
+        if (pl) return pl.uf;
+        const au = S.audits.filter((a) => a.plant.toLowerCase() === k && a.uf).sort((x, y) => y.updated - x.updated)[0];
+        if (au) return au.uf;
+        const m = /^\s*([A-Za-z]{2})\s*[-–—:\/]/.exec(String(name || ""));
+        return m && UFS.includes(m[1].toUpperCase()) ? m[1].toUpperCase() : "";
+      };
+      // Grava a UF de uma unidade no cadastro de plantas
+      const setUF = async (name, uf) => {
+        const k = name.toLowerCase();
+        let rec = S.plants.find((x) => x.id === k);
+        if (!rec) {
+          rec = { id: k, name };
+          S.plants.push(rec);
+        }
+        rec.uf = uf;
+        await put("plants", rec);
+      };
       // Página Unidade: histórico, última auditoria, fotos e links de imagem
       function uni() {
         const pl = plantsKnown().filter((p) =>
@@ -2088,6 +2149,65 @@
   <div class="cols"><div class="card"><h3>Última auditoria · ${fmtD(l.date)}</h3>${AREAS.map((x) => `<div class="ar"><span>${x.nome}</span><div class="bar"><i style="width:${(aScore(l, x.id) || 0) * 100}%;background:${bcol(aScore(l, x.id))}"></i></div><b>${pct(aScore(l, x.id))}</b></div>`).join("")}<p class="sub" style="margin:10px 0 0">Pontuação geral: <b style="color:${bcol(tScore(l))}">${pct(tScore(l))}</b></p></div>
   <div class="card"><h3>Histórico</h3><div class="tw"><table><thead><tr><th>Data</th><th>Auditor</th><th>Status</th><th>Pontuação</th><th></th></tr></thead><tbody>${H.map((a) => `<tr><td>${fmtD(a.date)}</td><td>${esc(a.auditor)}</td><td>${pill(a)}</td><td><b style="color:${bcol(tScore(a))}">${pct(tScore(a))}</b></td><td><button class="btn sm" data-act="open" data-id="${a.id}">Abrir</button></td></tr>`).join("")}</tbody></table></div></div></div>
   <div class="card"><h3>Fotos e links de imagem da última auditoria (${gal.length + lnk.length})</h3><p class="sub">${gal.length} ${gal.length === 1 ? "foto anexada" : "fotos anexadas"} e ${lnk.length} ${lnk.length === 1 ? "link de imagem" : "links de imagem"}${lnk.length ? " (imagens guardadas fora desta página)" : ""}.</p>${gal.length ? `<div class="gal">${gal.map(([p, c]) => `<figure><img src="${S.photos[p].data}" alt="${esc(c)}" data-act="lb" data-id="${p}"><figcaption title="${esc(c)}">${esc(c)}</figcaption></figure>`).join("")}</div>` : lnk.length ? "" : '<p class="sub" style="margin:0">Sem fotos nem links de imagem nesta auditoria.</p>'}${linksHtml}</div>`;
+      }
+      // Página Dashboard: indicadores de uma auditoria (escolhida no seletor) e comparação com a anterior da mesma planta
+      function dashboard() {
+        if (!S.audits.length)
+          return `<h2>Dashboard</h2><p class="sub">Indicadores de uma auditoria</p>` + noAudit();
+        const lista = [...S.audits].sort((x, y) => y.date.localeCompare(x.date) || y.updated - x.updated),
+          a = S.audits.find((x) => x.id === S.dashId) || S.audits.find((x) => x.id === S.cur) || lista[0];
+        S.dashId = a.id;
+        // auditoria anterior da mesma planta (para calcular a variação)
+        const prev = lista.find((x) => x.id !== a.id && x.plant.toLowerCase() === a.plant.toLowerCase() && x.date < a.date && tScore(x) != null);
+        const itens = [];
+        AREAS.forEach((x) => a.items[x.id].r.forEach((q) => itens.push([x, q])));
+        const cnt = { C: 0, P: 0, N: 0, NA: 0 },
+          tot = itens.length,
+          resp = itens.filter(([, q]) => q.res).length;
+        itens.forEach(([, q]) => q.res && cnt[q.res]++);
+        const temEv = (q) => q.ph.length || (q.links || []).some((l) => okUrl(l.url)),
+          evid = itens.filter(([, q]) => q.res && temEv(q)).length,
+          aval = resp - cnt.NA,
+          t = tScore(a),
+          tp = prev ? tScore(prev) : null;
+        // variação em pontos percentuais, com seta e cor
+        const dl = (c, p) => {
+          if (c == null || p == null) return '<span style="color:var(--mut)">–</span>';
+          const d = Math.round((c - p) * 100);
+          return `<span style="color:${d > 0 ? "var(--good)" : d < 0 ? "var(--bad)" : "var(--mut)"}">${d > 0 ? "▲ +" : d < 0 ? "▼ " : "= "}${d}</span>`;
+        };
+        const sc = (l) => {
+          const v = l.filter((q) => q.res && q.res !== "NA");
+          return v.length ? v.reduce((s, q) => s + RES[q.res][1], 0) / v.length : null;
+        };
+        const sub = prev ? `${dl(t, tp)} p.p. vs ${fmtD(prev.date)}` : "sem auditoria anterior para comparar";
+        const seg = Object.entries(RES).map(([k, v]) => [v[0], v[2], cnt[k]]).concat([["Sem resposta", "var(--line)", tot - resp]]);
+        const wide = "grid-template-columns:minmax(110px,1fr) 2fr 56px 64px";
+        const aten = itens.filter(([, q]) => q.res === "N");
+        const eqRows = Object.entries(EQUIP)
+          .map(([id, e]) => [e.nome, sc(a.items[e.area].r.filter((q) => q.eq === id))])
+          .filter(([, v]) => v != null);
+        return `<h2>Dashboard</h2><p class="sub">Indicadores de uma auditoria, com comparação com a anterior da mesma planta.</p>
+  <div class="card"><div class="row"><label class="f" style="min-width:320px;flex:1;max-width:560px">Auditoria<select id="dSel">${lista.map((x) => `<option value="${x.id}" ${x.id === a.id ? "selected" : ""}>${esc(x.plant)} · ${fmtD(x.date)} · ${stTxt(x)}</option>`).join("")}</select></label>
+  <button class="btn sm" data-act="open" data-id="${a.id}" style="align-self:flex-end">Abrir auditoria</button><button class="btn sm sec" data-act="rep" data-id="${a.id}" style="align-self:flex-end">Relatório (.xlsx)</button></div>
+  <p class="sub" style="margin:10px 0 0">${esc(a.plant)} · ${esc(regOf(a))} · auditor: ${esc(a.auditor)} · ${pill(a)}</p></div>
+  <div class="kpis">${kpi("Pontuação geral", pct(t), sub, bcol(t))}${kpi("Itens respondidos", resp + "/" + tot, pct(tot ? resp / tot : null) + " do checklist", "var(--lateral)")}${kpi("Conformes", cnt.C, pct(aval > 0 ? cnt.C / aval : null) + " dos itens avaliados", "var(--good)")}${kpi("Não conformes", cnt.N, pct(aval > 0 ? cnt.N / aval : null) + " dos itens avaliados", "var(--bad)")}${kpi("Com evidência", evid, pct(resp ? evid / resp : null) + " dos respondidos", "var(--s1)")}${kpi("Fotos / links", nPhotos(a) + " / " + nLinks(a), "evidências anexadas", "var(--topo)")}</div>
+  <div class="cols">
+  <div class="card"><h3>Pontuação geral</h3><div class="gauge" style="background:conic-gradient(${bcol(t)} ${(t || 0) * 100}%,var(--line) 0)"><div>${pct(t)}</div></div><p class="sub" style="text-align:center;margin:10px 0 0">${sub}</p></div>
+  <div class="card"><h3>Distribuição das respostas</h3><div class="stack">${seg.map(([n, col, c]) => (c ? `<i title="${n}: ${c}" style="width:${(c / tot) * 100}%;background:${col}"></i>` : "")).join("")}</div>
+  <div class="leg">${seg.map(([n, col, c]) => `<span><i style="background:${col}"></i>${n}: <b>${c}</b></span>`).join("")}</div></div>
+  <div class="card"><h3>Pontuação por área (e variação em p.p.)</h3>${AREAS.map((x) => `<div class="ar" style="${wide}"><span>${x.nome}</span><div class="bar"><i style="width:${(aScore(a, x.id) || 0) * 100}%;background:${bcol(aScore(a, x.id))}"></i></div><b>${pct(aScore(a, x.id))}</b><span style="text-align:right">${dl(aScore(a, x.id), prev ? aScore(prev, x.id) : null)}</span></div>`).join("")}</div>
+  <div class="card"><h3>Andamento do preenchimento por área</h3>${AREAS.map((x) => {
+    const [n, m] = prog(a, x.id);
+    return `<div class="ar" style="${wide}"><span>${x.nome}</span><div class="bar"><i style="width:${m ? (n / m) * 100 : 0}%;background:var(--topo)"></i></div><b>${n}/${m}</b><span></span></div>`;
+  }).join("")}</div>
+  ${eqRows.length ? `<div class="card"><h3>Pontuação por equipamento</h3>${eqRows.map(([n, v]) => barRow(n, v)).join("")}</div>` : ""}
+  <div class="card"><h3>Cobertura de evidências por área</h3>${AREAS.map((x) => {
+    const r = a.items[x.id].r.filter((q) => q.res),
+      v = r.length ? r.filter(temEv).length / r.length : null;
+    return `<div class="ar"><span>${x.nome}</span><div class="bar"><i style="width:${(v || 0) * 100}%;background:var(--s1)"></i></div><b>${pct(v)}</b></div>`;
+  }).join("")}<p class="sub" style="margin:8px 0 0">Itens respondidos que têm foto ou link de imagem.</p></div></div>
+  <div class="card"><h3>Pontos de atenção (não conformes) · ${aten.length}</h3>${aten.length ? `<div class="tw"><table><thead><tr><th>Área</th><th>Item</th><th>Observação</th></tr></thead><tbody>${aten.slice(0, 10).map(([x, q]) => `<tr><td>${x.nome}${q.eq && EQUIP[q.eq] ? " · " + EQUIP[q.eq].nome : ""}</td><td style="white-space:normal">${esc(q.q)}</td><td style="white-space:normal">${esc(q.obs)}</td></tr>`).join("")}</tbody></table></div>${aten.length > 10 ? `<p class="sub" style="margin:8px 0 0">e mais ${aten.length - 10} itens. Veja todos no Resumo da auditoria.</p>` : ""}` : '<p class="sub" style="margin:0">Nenhum item não conforme.</p>'}</div>`;
       }
       // Página Exportar dados: relatórios e backup
       function exp() {
@@ -2137,6 +2257,182 @@
         estoque: "",
         tecnico: "",
       };
+      // Checklists-base por equipamento (planilha Check_List_Equipamentos). Cada item: [pergunta, nível].
+      // Checklist compartilhado pelos dois secadores (aéreo e de piso)
+      const ITENS_SECADOR = [
+        "O controle de temperatura está sendo realizado com o uso de um sensor Infra Red ou com PT100?",
+        "A receita de secagem define qual temperatura para descarga dos enxovais? E qual sensor faz leitura dessa temperatura?",
+        "Existe algum tipo de vazamento no equipamento? (Vapor; Ar Comprimido; Condensado)",
+        "Qual é a condição de conservação do painel elétrico? Envie uma foto identificando o equipamento.",
+        "Existem pontos de entrada de ar falso? Envie fotos das portas laterais e da porta de carregamento",
+        "Há evidencia de uso do Thermo button para aferição da temperatura de processo, com teste realizado nos últimos 30 dias?",
+        "Há evidencia de realização da aferição da vazão do ar pelo trocador de calor? O resultado da medição foi comparado com o valor nominal apresentado pelo fabricante?",
+      ];
+      // Equipamentos da aba Equipamentos processo. Para cada um: nome (título do quadro),
+      // texto (explicativo, exibido no topo da página) e itens (perguntas do checklist; texto simples ou [texto, nível]).
+      const EQUIP = {
+        extratora: {
+          nome: "EXTRATORA",
+          texto: "",
+          itens: [
+            "Conservação e Limpeza da Extratora",
+            "Existem Vazamentos de Água, Químico ou Vapor?",
+            "O processo de lavagem atende as Boas Práticas e padrões de receitas?",
+            "Existe evidência de aferição da velocidade de Centrifugação das Extratoras?",
+            "Existe evidência de inspeções de portas e travas das portas quando ao material utilizado, aço carbono ou inox, e a montagem mecânica com pinos de trava e parafusos soldados ou com trava rosca?",
+            "Existe evidência de controle de taxa de carregamento das extratoras?",
+            "Quando recomendado, há controle da temperatura do processo durante a lavagem?",
+            "Existe evidência de uso do Thermo Button para aferição da temperatura do processo?",
+          ],
+        },
+        tunel: {
+          nome: "TÚNEL",
+          texto: "",
+          itens: [
+            "Tempo de ciclo do túnel está acima de 24 minutos?",
+            "O tempo em que o enxoval fica na zona de Lavagem com temperatura acima de 75ºC é de no mínimo 9 minutos?",
+            "A angulação do túnel, obedece ao que pede o manual do fabricante?",
+            "A taxa de carregamento condiz com o valor nominal para esse túnel?",
+            "Existe relatório de aferição de temperatura com Thermo Button?",
+            "A aferição da temperatura com Button foi realizada a menos de 30 dias?",
+          ],
+        },
+        prensa: {
+          nome: "PRENSA",
+          texto: "",
+          itens: [
+            ["Existe registro da análise de óleo da prensa?", "N1"],
+            ["A prensa está conservada (limpeza e ausência de vazamentos)?", "N1"],
+            ["O tempo da prensa está sincronizado com o tempo do túnel?", "N2"],
+            ["A condutividade e o pH da água da prensa são aferidos diariamente?", "N2"],
+            ["A prensa está livre de vazamentos de água, vapor, óleo, químico e ar comprimido?", "N2"],
+            ["A limpeza da caixa de água da prensa é realizada?", "Limpeza · 1º nível"],
+            ["A limpeza do óleo na parte superior da prensa é realizada?", "Limpeza · 2º nível"],
+          ],
+        },
+        centrifuga: {
+          nome: "CENTRÍFUGA",
+          texto: "",
+          itens: [
+            ["A centrífuga está conservada (limpeza e ausência de vazamentos)?", "N1"],
+            ["A rotação da centrifugação está de acordo com a velocidade indicada no manual do fabricante?", "N2"],
+            ["A centrífuga está livre de vazamentos de água, vapor, óleo, químico e ar comprimido?", "N2"],
+          ],
+        },
+        "secador-aereo": {
+          nome: "SECADOR AÉREO",
+          texto: "",
+          itens: ITENS_SECADOR,
+        },
+        "secador-de-piso": {
+          nome: "SECADOR DE PISO",
+          texto: "",
+          itens: ITENS_SECADOR,
+        },
+        calandra: {
+          nome: "CALANDRA",
+          texto: "",
+          itens: [
+            ["A temperatura da calha está adequada e há PT100 instalado?", "N1"],
+            ["A limpeza interna dos exaustores da calandra é realizada?", "N1"],
+            ["As condições gerais da calandra estão adequadas?", "N1"],
+            ["Existe evidência do teste de arraste, realizado 1 vez por ano?", "N2"],
+            ["A calandra está livre de vazamentos pneumáticos e de vapor, ruídos e desalinhamentos?", "N2"],
+            ["A lubrificação geral da calandra está em dia?", "N2"],
+            ["O sincronismo entre os rolos está conforme o book?", "N3"],
+            ["A limpeza dos dutos de exaustão da calandra é realizada?", "Limpeza · 2º nível"],
+          ],
+        },
+        alimentador: {
+          nome: "ALIMENTADOR",
+          texto: "",
+          itens: [
+            ["A limpeza interna dos exaustores do alimentador é realizada?", "N1"],
+            ["As condições gerais do alimentador estão adequadas?", "N1"],
+            ["O alimentador está livre de vazamentos pneumáticos, ruídos e desalinhamentos?", "N2"],
+            ["A lubrificação geral do introdutor está em dia?", "N2"],
+          ],
+        },
+        // Equipamentos críticos (utilidades): checklist a definir
+        caldeira: { area: "equipamentos-criticos", nome: "CALDEIRA", texto: "", itens: [] },
+        compressor: { area: "equipamentos-criticos", nome: "COMPRESSOR", texto: "", itens: [] },
+        gerador: { area: "equipamentos-criticos", nome: "GERADOR", texto: "", itens: [] },
+        transformador: { area: "equipamentos-criticos", nome: "TRANSFORMADOR", texto: "", itens: [] },
+        "ilha-quimica": { area: "equipamentos-criticos", nome: "ILHA QUÍMICA", texto: "", itens: [] },
+        "poco-artesiano": { area: "equipamentos-criticos", nome: "POÇO ARTESIANO", texto: "", itens: [] },
+        dobrador: {
+          nome: "DOBRADOR",
+          texto: "",
+          itens: [
+            ["As condições gerais do dobrador estão adequadas?", "N1"],
+            ["O dobrador está livre de vazamentos pneumáticos, ruídos e desalinhamentos?", "N2"],
+            ["A lubrificação geral do dobrador está em dia?", "N2"],
+          ],
+        },
+      };
+      // Cada equipamento pertence a uma área; sem "area" informada, é de Equipamentos processo
+      Object.values(EQUIP).forEach((e) => (e.area = e.area || "equipamentos-processo"));
+      // Quadros de uma área: [título, texto inferior, id do equipamento]
+      const eqDaArea = (ar) =>
+        Object.entries(EQUIP)
+          .filter(([, e]) => e.area === ar)
+          .map(([id, e]) => [e.nome, "", id]);
+      // Quadros de cada aba da auditoria. Outras abas entram aqui.
+      const AREA_QUADROS = {
+        "equipamentos-processo": { titulo: "Equipamentos", itens: eqDaArea("equipamentos-processo") },
+        "equipamentos-criticos": { titulo: "Equipamentos de utilidades", itens: eqDaArea("equipamentos-criticos") },
+      };
+      // Monta os quadros de uma aba: cada quadro é um botão que abre o checklist do equipamento
+      const quadrosBox = (id) => {
+        const q = AREA_QUADROS[id];
+        if (!q) return "";
+        return `<h3 class="quadros-tit">${esc(q.titulo)}</h3><div class="temas-grade quadros">${q.itens.map(([t, d, slug]) => `<button class="tema" data-rota="eq-${slug}"><span class="t">${esc(t)}</span><span class="d">${esc(d)}</span></button>`).join("")}</div>`;
+      };
+      // Progresso de um equipamento: [itens respondidos, total]
+      const progEq = (a, id, eq) => {
+        const r = a.items[id].r.filter((x) => x.eq === eq);
+        return [r.filter((x) => x.res).length, r.length];
+      };
+      // Garante que a auditoria tenha o checklist do equipamento (também para auditorias antigas)
+      const ensureEq = (a, eqId) => {
+        const d = a.items[(EQUIP[eqId] || {}).area || "equipamentos-processo"];
+        let mudou = false;
+        const antes = d.r.length;
+        // remove perguntas genéricas antigas que nunca foram respondidas
+        d.r = d.r.filter((q) => q.eq || q.res || q.obs || q.ph.length || (q.links || []).length);
+        if (d.r.length !== antes) mudou = true;
+        if (EQUIP[eqId]) {
+          const modelo = EQUIP[eqId].itens.map((t) => (Array.isArray(t) ? t : [t, ""]));
+          const textos = modelo.map((m) => m[0]);
+          const usada = (q) => q.res || q.obs || q.ph.length || (q.links || []).length;
+          // remove perguntas antigas do modelo que não foram usadas e não existem mais no modelo atual
+          const n0 = d.r.length;
+          d.r = d.r.filter((q) => q.eq !== eqId || q.custom || usada(q) || textos.includes(q.q));
+          if (d.r.length !== n0) mudou = true;
+          // acrescenta as perguntas do modelo que ainda não existem na auditoria
+          modelo.forEach(([txt, nv]) => {
+            if (!d.r.some((q) => q.eq === eqId && !q.custom && q.q === txt)) {
+              d.r.push({ id: uid(), q: txt, res: "", obs: "", ph: [], eq: eqId, nv });
+              mudou = true;
+            }
+          });
+        }
+        if (mudou) saveA(a);
+      };
+      // Caixa de texto no topo da página de um equipamento (texto vem de EQUIP[...].texto)
+      const eqBox = (eq) => {
+        const t = EQUIP[eq].texto;
+        return `<div class="ajuda-box tema-detalhe" style="margin-top:0"><h3>Sobre este equipamento</h3>${t ? t.split("\n").filter(Boolean).map((p) => `<p>${esc(p)}</p>`).join("") : '<p class="vazio">O texto explicativo deste equipamento será incluído.</p>'}</div>`;
+      };
+      // Página de um equipamento: caixa de texto no topo + checklist embaixo (reaproveita area())
+      function eqPagina(eqId) {
+        const a = cur();
+        if (!a) return noAudit();
+        if (!EQUIP[eqId])
+          return `<h2>Equipamento não encontrado</h2><p class="sub">Volte para Equipamentos processo.</p><button class="btn" data-rota="equipamentos-processo">Equipamentos processo</button>`;
+        ensureEq(a, eqId);
+        return area(EQUIP[eqId].area, eqId);
+      }
       // Caixa 'Sobre este tema' exibida no topo de cada aba da auditoria (texto vem de TEMA_TEXTO)
       const temaBox = (id) => {
         const t = TEMA_TEXTO[id];
@@ -2150,7 +2446,7 @@
           t = TEMA_TEXTO[S.tema];
         return `<div class="ajuda-box tema-detalhe"><h3>${esc(TEMAS[i][0])} · como é auditado</h3>
     ${t ? t.split("\n").filter(Boolean).map((p) => `<p>${esc(p)}</p>`).join("") : `<p class="vazio">O texto explicativo deste tema será incluído.</p>`}
-    <h4>Itens verificados na auditoria</h4><ul>${ar.itens.map((q) => `<li>${esc(q)}</li>`).join("")}</ul>
+    ${AREA_QUADROS[ar.id] ? `<h4>Equipamentos auditados</h4><ul>${AREA_QUADROS[ar.id].itens.map(([n]) => `<li>${esc(n)}</li>`).join("")}</ul>` : `<h4>Itens verificados na auditoria</h4><ul>${ar.itens.map((q) => `<li>${esc(q)}</li>`).join("")}</ul>`}
     <button class="btn sm" data-rota="${ar.id}">Abrir área ${esc(ar.nome)}</button></div>`;
       };
       // Abas da parte de baixo quando a Ajuda está aberta
@@ -2260,7 +2556,8 @@
       function render(keep) {
         const h0 = location.hash.slice(1) || "pagina-inicial",
           h = h0 === "ajuda" ? "ajuda-1" : h0 === "calendarios" ? "calendarios-1" : h0;
-        if (AID.includes(h)) S.lastArea = h; // lembra a última área aberta
+        if (AID.includes(h)) S.lastArea = h;
+        else if (h.startsWith("eq-")) S.lastArea = areaOf(h); // lembra a última área aberta
         if (h === "auditar") {
           // AUDITAR abre a última área usada (ou TOM), com as abas dos temas
           location.replace("#" + (S.lastArea || "tom"));
@@ -2275,7 +2572,7 @@
           return;
         }
         const a = cur(),
-          isArea = AID.includes(h) || h === "resumo-auditoria",
+          isArea = AID.includes(h) || h === "resumo-auditoria" || h.startsWith("eq-"),
           isAj = h.startsWith("ajuda-"),
           isCal = h.startsWith("calendarios-"),
           cv = $("conteudo"),
@@ -2289,7 +2586,7 @@
         document
           .querySelectorAll(".item[data-rota]")
           .forEach((b) =>
-            b.dataset.rota === (isCal ? "calendarios" : AID.includes(h) ? "auditar" : h)
+            b.dataset.rota === (isCal ? "calendarios" : AID.includes(h) || h.startsWith("eq-") ? "auditar" : h)
               ? b.setAttribute("aria-current", "page")
               : b.removeAttribute("aria-current"),
           );
@@ -2310,7 +2607,7 @@
                   n: x.nome,
                   ok: a && done(a, x.id),
                 })),
-                { id: "resumo-auditoria", n: "Resumo" },
+                { id: "resumo-auditoria", n: "RESUMO" },
               ]
             : isAj
               ? ajudaTabs()
@@ -2320,7 +2617,7 @@
           )
             .map(
               (t) =>
-                `<button class="aba" role="tab" data-rota="${t.id}" aria-selected="${t.id === h}"${t.n ? "" : ' aria-label="Nova página"'}>${t.n}${t.ok ? ' <span class="ok">✓</span>' : ""}</button>`,
+                `<button class="aba" role="tab" data-rota="${t.id}" aria-selected="${t.id === areaOf(h)}"${t.n ? "" : ' aria-label="Nova página"'}>${t.n}${t.ok ? ' <span class="ok">✓</span>' : ""}</button>`,
             )
             .join("") +
           `<span class="status">${S.audits.length} auditorias · salvas neste navegador${DB ? "" : " (modo temporário)"}</span>`;
@@ -2329,11 +2626,13 @@
           "nova-auditoria": nova,
           "minhas-auditorias": minhas,
           "resumo-auditoria": resumo,
-          nacional: nac,
           unidade: uni,
           "exportar-dados": exp,
+          dashboard: dashboard,
         };
-        cv.innerHTML = AID.includes(h)
+        cv.innerHTML = h.startsWith("eq-")
+          ? eqPagina(h.slice(3))
+          : AID.includes(h)
           ? area(h)
           : isAj
             ? help(h)
@@ -2367,7 +2666,7 @@
           a = cur(),
           id = b.dataset.id,
           i = +b.dataset.i,
-          h = location.hash.slice(1);
+          h = areaOf(location.hash.slice(1));
         if (act === "res") {  // Marca o resultado do item (Conforme, Parcial, Não conforme, N/A)
           const q = a.items[h].r[i];
           q.res = q.res === b.dataset.v ? "" : b.dataset.v;
@@ -2396,7 +2695,7 @@
           if (!n) return;
           const k = n.toLowerCase();
           if (!S.plants.some((p) => p.id === k)) {
-            const rec = { id: k, name: n };
+            const rec = { id: k, name: n, uf: $("newUF").value };
             S.plants.push(rec);
             await put("plants", rec);
           }
@@ -2411,6 +2710,7 @@
             obs: "",
             ph: [],
             custom: 1,
+            eq: eqCur(),
           });
           await saveA(a);
           render(true);
@@ -2429,9 +2729,10 @@
           const p = $("fPlant").value.trim(),
             au = $("fAud").value.trim(),
             rg = $("fReg").value.trim(),
+            uf = (FILIAIS.find((f) => f[0] === $("fReg").value && f[1] === $("fPlant").value) || [])[2] || "",
             d = $("fDate").value;
           if (!p || !rg || !au || !d) {
-            toast("Preencha planta, regional, auditor e data.", true);
+            toast("Preencha regional, planta, auditor e data.", true);
             return;
           }
           try {
@@ -2455,6 +2756,7 @@
             id: uid(),
             plant: p,
             region: rg,
+            uf,
             auditor: au,
             date: d,
             status: "andamento",
@@ -2462,8 +2764,11 @@
             created: Date.now(),
             updated: Date.now(),
           };
+          Object.keys(EQUIP).forEach((e) => ensureEq(n, e)); // cria o checklist de cada equipamento
           S.audits.push(n);
           await put("audits", n);
+          if (uf) await setUF(p, uf);
+          S.nova = null; // limpa o formulário para a próxima auditoria
           if (!DB)
             toast(
               "Armazenamento indisponível: os dados serão perdidos ao fechar a página.",
@@ -2554,7 +2859,7 @@
       document.addEventListener("input", (e) => {
         const t = e.target,
           a = cur(),
-          h = location.hash.slice(1);
+          h = areaOf(location.hash.slice(1));
         if (t.dataset.f === "obs") {
           a.items[h].r[+t.dataset.i].obs = t.value;
           saveSoon(a);
@@ -2563,10 +2868,8 @@
           saveSoon(a);
         } else if (t.id === "calTitle") {
           S.calDraft = t.value;
-        } else if (t.id === "fPlant") {
-          const m = S.audits.filter((x) => x.region && x.plant.toLowerCase() === t.value.trim().toLowerCase()).sort((x, y) => y.updated - x.updated)[0],
-            r = $("fReg");
-          if (m && r && !r.value) r.value = m.region;
+        } else if (t.id === "fAud") {
+          S.nova.aud = t.value;
         } else if (t.id === "qf") {
           S.filt = t.value;
           const p = t.selectionStart;
@@ -2580,7 +2883,7 @@
       document.addEventListener("change", (e) => {
         const t = e.target;
         if (t.dataset.act === "photo" && t.files.length) {
-          addPhotos([...t.files], location.hash.slice(1), +t.dataset.i);
+          addPhotos([...t.files], areaOf(location.hash.slice(1)), +t.dataset.i);
           t.value = "";
         } else if (t.dataset.act === "impP" && t.files[0]) {
           importPlants(t.files[0]);
@@ -2593,6 +2896,17 @@
           render(true);
         } else if (t.id === "selU") {
           S.unit = t.value;
+          render(true);
+        } else if (t.id === "fReg") {
+          S.nova.reg = t.value;
+          S.nova.plant = "";
+          render(true);
+        } else if (t.id === "fPlant") {
+          S.nova.plant = t.value;
+        } else if (t.id === "fDate") {
+          S.nova.date = t.value;
+        } else if (t.id === "dSel") {
+          S.dashId = t.value;
           render(true);
         } else if (t.id === "calDate") {
           S.calSel = t.value;
@@ -2629,7 +2943,7 @@
         document
           .querySelectorAll(".q.dz")
           .forEach((x) => x.classList.remove("dz"));
-        const h = location.hash.slice(1),
+        const h = areaOf(location.hash.slice(1)),
           f = imgs(e.dataTransfer.files);
         if (!AID.includes(h) || !cur() || !f.length) return;
         const i = qIdx(e.target);
@@ -2641,7 +2955,7 @@
       });
       // Colar imagem (Ctrl+V) no item selecionado
       addEventListener("paste", (e) => {
-        const h = location.hash.slice(1);
+        const h = areaOf(location.hash.slice(1));
         if (!AID.includes(h) || !cur()) return;
         const f = imgs(e.clipboardData ? e.clipboardData.files : []);
         if (!f.length) return;
