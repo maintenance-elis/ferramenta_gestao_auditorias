@@ -11,7 +11,7 @@
 
 Essa ferramenta será disponibilizada para os Gerentes Regionais de Manutenção darem continuidade no ciclo de Auditorias.
 
-**Link de Acesso:** https://maintenance-elis.github.io/indicadores_manutencao/
+**Link de Acesso:** (https://maintenance-elis.github.io/ferramenta_gestao_auditorias/)
 
 _________________________________________________________________________________________________
 Atualizações a aplicar
