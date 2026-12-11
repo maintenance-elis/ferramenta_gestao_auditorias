@@ -1,0 +1,2999 @@
+<!doctype html>
+<html lang="pt-BR">
+<!-- AUDITORIA DA MANUTENÇÃO: arquivo único (HTML + CSS + JavaScript). Os dados ficam salvos no navegador (IndexedDB). Ordem: estilos, estrutura da página, dados e funções, páginas, roteador e eventos. -->
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <title>Auditoria da Manutenção</title>
+    <style>
+      /* Variáveis de cores e medidas usadas em toda a página (tema claro) */
+      :root {
+        --borda: #0d3b52;
+        --lateral: #155f82;
+        --topo: #337695;
+        --fundo: #e9eef1;
+        --card: #fff;
+        --ink: #14262b;
+        --mut: #5d7078;
+        --line: #d5dee3;
+        --botao: #9aa5ab;
+        --good: #2e9e5b;
+        --warn: #e8a317;
+        --bad: #d64545;
+        --s1: #2a78d6;
+        --sh: 0 1px 3px rgba(13, 59, 82, 0.12);
+        box-sizing: border-box;
+      }
+      /* Tema escuro automático, conforme a configuração do sistema do usuário */
+      @media (prefers-color-scheme: dark) {
+        :root:not([data-theme="light"]) {
+          --fundo: #0f1a20;
+          --card: #172830;
+          --ink: #e6eef0;
+          --mut: #93a8b0;
+          --line: #27404b;
+          --sh: none;
+        }
+      }
+      :root[data-theme="dark"] {
+        --fundo: #0f1a20;
+        --card: #172830;
+        --ink: #e6eef0;
+        --mut: #93a8b0;
+        --line: #27404b;
+        --sh: none;
+      }
+      /* Reset: o tamanho dos elementos inclui borda e espaçamento interno */
+      *,
+      *::before,
+      *::after {
+        box-sizing: inherit;
+      }
+      /* A página ocupa a tela inteira, sem margens */
+      html,
+      /* Fundo, cor do texto e fonte padrão da página */
+      body {
+        height: 100%;
+        margin: 0;
+      }
+      body {
+        background: var(--borda);
+        color: var(--ink);
+        font:
+          14px/1.45 "Segoe UI",
+          Roboto,
+          "Helvetica Neue",
+          Arial,
+          sans-serif;
+      }
+      /* Botões e campos herdam a fonte da página */
+      button,
+      input,
+      select,
+      textarea {
+        font: inherit;
+        color: inherit;
+      }
+      /* Botões sem aparência nativa do navegador */
+      button {
+        cursor: pointer;
+        border: 0;
+        background: none;
+        text-align: left;
+      }
+      /* Contorno amarelo ao navegar pelo teclado (acessibilidade) */
+      :focus-visible {
+        outline: 2px solid #ffd54a;
+        outline-offset: 2px;
+      }
+      /* Animação de entrada do conteúdo (sobe e aparece) */
+      @keyframes up {
+        from {
+          opacity: 0;
+          transform: translateY(10px);
+        }
+        to {
+          opacity: 1;
+          transform: none;
+        }
+      }
+      /* Animação das barras de gráfico (crescem da esquerda) */
+      @keyframes grow {
+        from {
+          width: 0;
+        }
+      }
+      /* Estrutura geral: menu lateral + área principal */
+      .app {
+        height: 100dvh;
+        min-height: 520px;
+        display: grid;
+        grid-template-columns: 220px minmax(0, 1fr);
+        padding-top: env(safe-area-inset-top, 0px);
+        background: var(--lateral);
+      }
+      /* Menu lateral azul */
+      .lateral {
+        background: var(--lateral);
+        padding: 10px 8px 14px;
+        display: flex;
+        flex-direction: column;
+        overflow-y: auto;
+        border-right: 3px solid var(--borda);
+        z-index: 40;
+      }
+      /* Botão do logo no topo do menu */
+      .logo {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        width: 100%;
+        height: 56px;
+        background: #fff;
+        border-radius: 4px;
+        padding: 0 12px;
+        color: #0d3b52;
+        font-weight: 700;
+        letter-spacing: 0.02em;
+      }
+      .logo .mk {
+        display: grid;
+        grid-auto-flow: column;
+        align-items: end;
+        gap: 3px;
+        height: 26px;
+      }
+      .logo .mk i {
+        display: block;
+        width: 6px;
+        background: var(--lateral);
+        border-radius: 1px;
+      }
+      .logo .mk i:nth-child(1) {
+        height: 11px;
+      }
+      .logo .mk i:nth-child(2) {
+        height: 24px;
+        background: var(--topo);
+      }
+      .logo .mk i:nth-child(3) {
+        height: 17px;
+      }
+      /* Grupo de itens do menu, separado por uma linha */
+      .grupo {
+        border-top: 1px solid rgba(255, 255, 255, 0.28);
+        margin: 16px 2px 0;
+        padding-top: 8px;
+        display: flex;
+        flex-direction: column;
+        gap: 1px;
+      }
+      /* Item do menu lateral */
+      .item {
+        color: #fff;
+        font-size: 12.5px;
+        padding: 7px 10px;
+        border-radius: 3px;
+        width: 100%;
+        border-left: 3px solid transparent;
+        transition: background 0.15s;
+        display: flex;
+        justify-content: space-between;
+        gap: 6px;
+      }
+      .item.cab {
+        font-weight: 700;
+        letter-spacing: 0.04em;
+        opacity: 0.8;
+        font-size: 11.5px;
+        cursor: default;
+      }
+      .item:not(.cab):hover {
+        background: rgba(255, 255, 255, 0.14);
+      }
+      .item[aria-current="page"] {
+        background: rgba(255, 255, 255, 0.22);
+        border-left-color: #ffd54a;
+        font-weight: 600;
+      }
+      .item small {
+        opacity: 0.8;
+      }
+      /* Coluna principal: barra superior, conteúdo e abas inferiores */
+      .principal {
+        display: grid;
+        grid-template-rows: 64px minmax(0, 1fr) 40px;
+        min-width: 0;
+        min-height: 0;
+        background: var(--borda);
+        gap: 2px;
+      }
+      /* Barra superior com título, painel atual e botões */
+      .topo {
+        background: var(--topo);
+        display: flex;
+        align-items: center;
+        padding: 0 20px;
+        gap: 14px;
+        color: #fff;
+        min-width: 0;
+      }
+      .topo h1 {
+        margin: 0;
+        font-size: 20px;
+        font-weight: 600;
+        letter-spacing: 0.3px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .topo .painel {
+        font-size: 14px;
+        opacity: 0.95;
+        padding-left: 14px;
+        border-left: 1px solid rgba(255, 255, 255, 0.45);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .topo .sp {
+        flex: 1;
+      }
+      /* Botões da barra superior (Nova auditoria, Ajuda) */
+      .tb {
+        background: rgba(255, 255, 255, 0.16);
+        color: #fff;
+        border: 1px solid rgba(255, 255, 255, 0.4);
+        border-radius: 3px;
+        padding: 6px 12px;
+        font-size: 12px;
+        font-weight: 600;
+        white-space: nowrap;
+        transition: background 0.15s;
+      }
+      .tb:hover {
+        background: rgba(255, 255, 255, 0.28);
+      }
+      .tb.solid {
+        background: #fff;
+        color: #0d3b52;
+        border-color: #fff;
+      }
+      /* Botão ☰ que abre o menu (aparece só em telas pequenas) */
+      .menu-btn {
+        display: none;
+        width: 36px;
+        height: 36px;
+        padding: 0;
+        text-align: center;
+        font-size: 20px;
+      }
+      /* Área de conteúdo, com rolagem própria */
+      .conteudo {
+        background: var(--fundo);
+        overflow: auto;
+        padding: 20px 22px;
+        min-height: 0;
+      }
+      .conteudo > * {
+        animation: up 0.35s backwards;
+      }
+      .conteudo h2 {
+        margin: 0 0 4px;
+        font-size: 20px;
+        font-weight: 600;
+      }
+      .sub {
+        margin: 0 0 16px;
+        color: var(--mut);
+        font-size: 13px;
+      }
+      /* Cartão branco padrão para agrupar informações */
+      .card {
+        background: var(--card);
+        border-radius: 6px;
+        box-shadow: var(--sh);
+        padding: 16px 18px;
+        margin-bottom: 14px;
+        min-width: 0;
+      }
+      .card h3 {
+        margin: 0 0 10px;
+        font-size: 13px;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        color: var(--mut);
+        font-weight: 600;
+      }
+      /* Grade de indicadores numéricos (KPIs) */
+      .kpis {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+        gap: 12px;
+        margin-bottom: 14px;
+      }
+      /* Um indicador, com faixa colorida no topo */
+      .kpi {
+        background: var(--card);
+        border-radius: 6px;
+        box-shadow: var(--sh);
+        padding: 12px 14px;
+        border-top: 3px solid var(--a, var(--lateral));
+      }
+      .kpi .l {
+        font-size: 11px;
+        letter-spacing: 0.05em;
+        text-transform: uppercase;
+        color: var(--mut);
+        font-weight: 600;
+      }
+      .kpi .v {
+        font-size: 28px;
+        font-weight: 600;
+        line-height: 1.2;
+      }
+      .kpi .s {
+        font-size: 12px;
+        color: var(--mut);
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      /* Duas colunas (vira uma em telas médias e pequenas) */
+      .cols {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 14px;
+      }
+      @media (max-width: 1000px) {
+        .cols {
+          grid-template-columns: 1fr;
+        }
+      }
+      /* Grade de campos de formulário */
+      .form {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+        gap: 12px;
+      }
+      /* Rótulo de um campo (texto pequeno acima do campo) */
+      label.f {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        font-size: 12px;
+        color: var(--mut);
+        font-weight: 600;
+      }
+      /* Aparência dos campos de texto, data, busca, seleção e áreas de texto */
+      input[type="text"],
+      input[type="date"],
+      input[type="search"],
+      select,
+      textarea {
+        border: 1px solid var(--line);
+        background: var(--card);
+        border-radius: 4px;
+        padding: 8px 10px;
+        width: 100%;
+        color: var(--ink);
+      }
+      textarea {
+        resize: vertical;
+        min-height: 60px;
+      }
+      /* Botão padrão (azul); variações: .sec, .sm e .danger */
+      .btn {
+        background: var(--lateral);
+        color: #fff;
+        border-radius: 4px;
+        padding: 8px 16px;
+        font-weight: 600;
+        transition:
+          background 0.15s,
+          transform 0.15s;
+        display: inline-block;
+      }
+      .btn:hover {
+        background: #0f4a66;
+        transform: translateY(-1px);
+      }
+      .btn.sec {
+        background: var(--card);
+        color: var(--ink);
+        border: 1px solid var(--line);
+      }
+      .btn.sec:hover {
+        background: var(--fundo);
+      }
+      .btn.sm {
+        padding: 4px 10px;
+        font-size: 12px;
+      }
+      .btn.danger {
+        background: var(--bad);
+      }
+      /* Linha flexível usada para alinhar botões e campos */
+      .row {
+        display: flex;
+        gap: 10px;
+        flex-wrap: wrap;
+        align-items: center;
+      }
+      /* Cartão de pergunta; a borda esquerda muda com o resultado (C, P, N) */
+      .q {
+        border-left: 4px solid var(--line);
+      }
+      .q.C {
+        border-left-color: var(--good);
+      }
+      .q.P {
+        border-left-color: var(--warn);
+      }
+      .q.N {
+        border-left-color: var(--bad);
+      }
+      .qt {
+        font-weight: 600;
+        margin-bottom: 10px;
+        display: flex;
+        justify-content: space-between;
+        gap: 10px;
+      }
+      /* Botões de resposta de cada pergunta */
+      .resp {
+        display: flex;
+        gap: 6px;
+        flex-wrap: wrap;
+        margin-bottom: 10px;
+      }
+      .resp button {
+        border: 1px solid var(--line);
+        border-radius: 4px;
+        padding: 6px 12px;
+        font-size: 12.5px;
+        background: var(--card);
+        transition: background 0.15s;
+      }
+      .resp button:hover {
+        background: var(--fundo);
+      }
+      .resp button[aria-pressed="true"] {
+        color: #fff;
+        font-weight: 600;
+        border-color: transparent;
+        background: var(--c);
+      }
+      /* Área de fotos de um item */
+      .ph {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+        margin-top: 10px;
+        align-items: center;
+      }
+      .ph img {
+        width: 84px;
+        height: 84px;
+        object-fit: cover;
+        border-radius: 4px;
+        border: 1px solid var(--line);
+        cursor: zoom-in;
+      }
+      /* Botão tracejado '+ Foto' */
+      .addph {
+        width: 84px;
+        height: 84px;
+        border: 2px dashed var(--topo);
+        border-radius: 4px;
+        display: grid;
+        place-items: center;
+        text-align: center;
+        font-size: 11.5px;
+        color: var(--topo);
+        cursor: pointer;
+        font-weight: 600;
+      }
+      .addph:hover {
+        background: color-mix(in srgb, var(--topo) 10%, var(--card));
+      }
+      /* Barra de progresso/pontuação */
+      .bar {
+        height: 9px;
+        background: var(--line);
+        border-radius: 5px;
+        overflow: hidden;
+      }
+      .bar i {
+        display: block;
+        height: 100%;
+        border-radius: 5px;
+        animation: grow 1s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+      }
+      /* Linha de gráfico de barras: nome, barra e percentual */
+      .ar {
+        display: grid;
+        grid-template-columns: minmax(120px, 1fr) 2fr 52px;
+        gap: 10px;
+        align-items: center;
+        padding: 4px 0;
+        font-size: 13px;
+      }
+      .ar b {
+        text-align: right;
+      }
+      /* Medidor circular da pontuação geral */
+      .gauge {
+        width: 150px;
+        height: 150px;
+        border-radius: 50%;
+        display: grid;
+        place-items: center;
+        margin: 0 auto;
+      }
+      .gauge div {
+        width: 106px;
+        height: 106px;
+        border-radius: 50%;
+        background: var(--card);
+        display: grid;
+        place-items: center;
+        font-size: 26px;
+        font-weight: 600;
+      }
+      /* Contêiner de tabela com rolagem horizontal */
+      .tw {
+        overflow: auto;
+        border: 1px solid var(--line);
+        border-radius: 4px;
+      }
+      /* Estilo das tabelas */
+      table {
+        border-collapse: separate;
+        border-spacing: 0;
+        width: 100%;
+        font-size: 13px;
+      }
+      th,
+      td {
+        padding: 7px 10px;
+        border-bottom: 1px solid var(--line);
+        text-align: left;
+        white-space: nowrap;
+      }
+      thead th {
+        background: var(--lateral);
+        color: #fff;
+        font-weight: 600;
+      }
+      tbody tr:hover td {
+        background: var(--fundo);
+      }
+      /* Etiqueta de status (Em andamento / Concluída) */
+      .pill {
+        display: inline-block;
+        border-radius: 10px;
+        padding: 1px 9px;
+        font-size: 11.5px;
+        font-weight: 600;
+        color: #fff;
+      }
+      /* Aviso de estado vazio */
+      .empty {
+        text-align: center;
+        padding: 40px 10px;
+        color: var(--mut);
+      }
+      .empty b {
+        display: block;
+        color: var(--ink);
+        font-size: 16px;
+        margin-bottom: 4px;
+      }
+      /* Galeria de miniaturas de fotos */
+      .gal {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+        gap: 10px;
+      }
+      .gal figure {
+        margin: 0;
+      }
+      .gal img {
+        width: 100%;
+        height: 110px;
+        object-fit: cover;
+        border-radius: 4px;
+        cursor: zoom-in;
+        border: 1px solid var(--line);
+      }
+      .gal figcaption {
+        font-size: 11px;
+        color: var(--mut);
+        margin-top: 2px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      /* Lista de links de imagem de um item */
+      .lks {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        margin-top: 8px;
+      }
+      .lk {
+        display: inline-flex;
+        gap: 6px;
+        align-items: center;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        padding: 2px 4px 2px 10px;
+        font-size: 12px;
+        background: var(--fundo);
+      }
+      .lk a {
+        color: var(--lateral);
+        text-decoration: none;
+        font-weight: 600;
+      }
+      .lk a:hover {
+        text-decoration: underline;
+      }
+      .lk button {
+        padding: 1px 8px;
+      }
+      .q.dz {
+        outline: 2px dashed var(--topo);
+      }
+      /* Etiquetas das plantas cadastradas */
+      .chips {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 5px;
+        margin: 6px 0 10px;
+      }
+      .chip {
+        background: var(--fundo);
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        padding: 1px 9px;
+        font-size: 12px;
+      }
+      /* Barra de abas na parte de baixo */
+      .abas {
+        background: var(--topo);
+        display: flex;
+        align-items: stretch;
+        padding: 0 10px;
+        gap: 2px;
+        overflow-x: auto;
+      }
+      /* Uma aba da barra inferior */
+      .aba {
+        flex: 0 0 auto;
+        min-width: 96px;
+        background: var(--botao);
+        color: #fff;
+        font-size: 12px;
+        padding: 0 12px;
+        margin-top: 4px;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        border-radius: 3px 3px 0 0;
+        transition: background 0.15s;
+        white-space: nowrap;
+      }
+      .aba:hover {
+        background: #b0bac0;
+      }
+      .aba[aria-selected="true"] {
+        background: var(--fundo);
+        color: var(--ink);
+        font-weight: 600;
+      }
+      .aba .ok {
+        color: #7ddc9a;
+        font-weight: 700;
+      }
+      .aba[aria-selected="true"] .ok {
+        color: var(--good);
+      }
+      /* Texto de status no canto da barra de abas */
+      .status {
+        margin-left: auto;
+        align-self: center;
+        color: #fff;
+        font-size: 11.5px;
+        opacity: 0.9;
+        padding-left: 12px;
+        white-space: nowrap;
+      }
+      /* Mensagem temporária no rodapé */
+      .toast {
+        position: fixed;
+        left: 50%;
+        transform: translateX(-50%);
+        bottom: 56px;
+        background: var(--borda);
+        color: #fff;
+        padding: 9px 16px;
+        border-radius: 4px;
+        z-index: 90;
+        font-size: 13px;
+        max-width: 90vw;
+      }
+      .toast.err {
+        background: var(--bad);
+      }
+      /* Janela escura sobre a tela (visualizador de foto e pré-visualização) */
+      .lb {
+        position: fixed;
+        inset: 0;
+        background: rgba(0, 0, 0, 0.85);
+        z-index: 100;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 12px;
+        padding: 16px;
+      }
+      .lb img {
+        max-width: 100%;
+        max-height: 78vh;
+        border-radius: 4px;
+      }
+
+      /* Calendário */
+      .cal-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        margin-bottom: 10px;
+      }
+      .cal-head h3 {
+        margin: 0;
+        font-size: 15px;
+        flex: 1;
+        text-align: center;
+      }
+      .cal-grid {
+        display: grid;
+        grid-template-columns: repeat(7, minmax(0, 1fr));
+        gap: 4px;
+      }
+      .cal-dow {
+        font-size: 11px;
+        font-weight: 700;
+        color: var(--mut);
+        text-align: center;
+        padding: 4px 0;
+      }
+      .cal-day {
+        min-height: 76px;
+        background: var(--fundo);
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        padding: 4px 5px;
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        font-size: 12px;
+        overflow: hidden;
+      }
+      .cal-day:hover {
+        border-color: var(--topo);
+      }
+      .cal-day[aria-pressed="true"] {
+        outline: 2px solid var(--lateral);
+      }
+      .cal-day.hoje .n {
+        background: var(--lateral);
+        color: #fff;
+        border-radius: 10px;
+        padding: 0 6px;
+        align-self: flex-start;
+      }
+      .cal-ev {
+        background: var(--topo);
+        color: #fff;
+        border-radius: 3px;
+        padding: 0 4px;
+        font-size: 11px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .cal-more {
+        font-size: 11px;
+        color: var(--mut);
+      }
+      .ev-list {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+      }
+      .ev-list li {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 8px;
+        padding: 6px 0;
+        border-bottom: 1px solid var(--line);
+      }
+      @media (max-width: 560px) {
+        .cal-day {
+          min-height: 54px;
+          padding: 2px 3px;
+        }
+        .cal-ev {
+          font-size: 9px;
+        }
+      }
+
+      /* ===== Ajuda: caixas de texto e temas ===== */
+      .ajuda-box {
+        background: var(--card);
+        border-left: 4px solid var(--lateral);
+        border-radius: 6px;
+        box-shadow: var(--sh);
+        padding: 18px 22px;
+        margin-bottom: 14px;
+        width: 100%;
+      }
+      .ajuda-box h3 {
+        margin: 0 0 8px;
+        font-size: 16px;
+        font-weight: 600;
+        color: var(--topo);
+      }
+      .ajuda-box p {
+        margin: 0;
+        font-size: 16px;
+        line-height: 1.65;
+      }
+      .tema[aria-pressed="true"] {
+        border-color: var(--lateral);
+        box-shadow: 0 0 0 2px var(--lateral);
+      }
+      .tema-detalhe {
+        margin-top: 18px;
+        border-left-color: var(--topo);
+      }
+      /* Quadros informativos das abas da auditoria (mesmo visual dos quadros de Temas, sem clique) */
+      .tema.estatico {
+        cursor: default;
+      }
+      .tema.estatico:hover {
+        transform: none;
+        box-shadow: var(--sh);
+        border-color: var(--line);
+        border-top-color: var(--lateral);
+      }
+      .quadros {
+        margin-bottom: 18px;
+      }
+      .temas-grade.quadros {
+        grid-template-columns: repeat(5, 170px); /* 5 quadros na primeira linha, o restante embaixo */
+      }
+      .quadros-tit {
+        margin: 0 0 10px;
+        font-size: 13px;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        color: var(--mut);
+        font-weight: 600;
+      }
+      .tema-detalhe p + p {
+        margin-top: 10px;
+      }
+      .tema-detalhe h4 {
+        margin: 16px 0 6px;
+        font-size: 14px;
+        font-weight: 600;
+      }
+      .tema-detalhe ul {
+        margin: 0 0 14px;
+        padding-left: 20px;
+        line-height: 1.6;
+      }
+      /* Barra empilhada da distribuição das respostas */
+      .stack {
+        display: flex;
+        height: 22px;
+        border-radius: 5px;
+        overflow: hidden;
+        background: var(--line);
+      }
+      .stack i {
+        display: block;
+        height: 100%;
+      }
+      /* Legenda do gráfico de distribuição */
+      .leg {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px 16px;
+        margin-top: 10px;
+        font-size: 12.5px;
+      }
+      .leg i {
+        display: inline-block;
+        width: 10px;
+        height: 10px;
+        border-radius: 2px;
+        margin-right: 5px;
+      }
+      .vazio {
+        font-style: italic;
+        color: var(--mut);
+      }
+      .temas-grade {
+        display: grid;
+        grid-template-columns: repeat(3, 170px);
+        gap: 20px;
+        overflow-x: auto;
+        padding-bottom: 4px;
+      }
+      .tema {
+        width: 170px;
+        height: 206px;
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-top: 4px solid var(--lateral);
+        border-radius: 8px;
+        box-shadow: var(--sh);
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        align-items: center;
+        text-align: center;
+        padding: 20px 14px 18px;
+        color: var(--ink);
+        transition:
+          transform 0.15s,
+          box-shadow 0.15s,
+          border-color 0.15s;
+      }
+      .tema:hover {
+        border-color: var(--topo);
+        border-top-color: var(--lateral);
+        transform: translateY(-2px);
+        box-shadow: 0 6px 16px rgba(13, 59, 82, 0.18);
+      }
+      .tema .t {
+        font-size: 17px;
+        font-weight: 700;
+        letter-spacing: 0.06em;
+      }
+      .tema .t::after {
+        content: "";
+        display: block;
+        width: 28px;
+        height: 3px;
+        background: var(--topo);
+        border-radius: 2px;
+        margin: 10px auto 0;
+      }
+      .tema .d {
+        font-size: 14px;
+        color: var(--mut);
+        line-height: 1.35;
+      }
+
+      /* Ajustes para celular/tablet: menu vira gaveta lateral */
+      @media (max-width: 820px) {
+        .app {
+          grid-template-columns: 1fr;
+        }
+        .lateral {
+          position: fixed;
+          left: 0;
+          top: env(safe-area-inset-top, 0px);
+          bottom: 0;
+          width: 250px;
+          transform: translateX(-100%);
+          transition: transform 0.25s;
+        }
+        .lateral.open {
+          transform: none;
+          box-shadow: 4px 0 20px rgba(0, 0, 0, 0.4);
+        }
+        .menu-btn {
+          display: inline-block;
+        }
+        .topo {
+          padding: 0 12px;
+        }
+        .topo h1 {
+          font-size: 15px;
+        }
+        .topo .painel {
+          display: none;
+        }
+        .conteudo {
+          padding: 14px 12px;
+        }
+        .status {
+          display: none;
+        }
+        .tb.hide-m {
+          display: none;
+        }
+      }
+      /* Desliga animações para quem prefere menos movimento */
+      @media (prefers-reduced-motion: reduce) {
+        *,
+        ::before,
+        ::after {
+          animation: none !important;
+          transition: none !important;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <!-- Estrutura da página: menu lateral à esquerda, área principal à direita -->
+    <div class="app">
+      <!-- Menu lateral (preenchido pelo JavaScript a partir de MENU) -->
+      <nav class="lateral" id="lateral" aria-label="Navegação principal"></nav>
+      <div class="principal">
+        <!-- Barra superior: título, painel atual e botões -->
+        <header class="topo">
+          <button
+            class="tb menu-btn"
+            id="menuBtn"
+            aria-label="Abrir menu"
+            aria-expanded="false"
+          >
+            ☰
+          </button>
+          <h1>AUDITORIA DA MANUTENÇÃO</h1>
+          <span class="painel" id="tituloPainel"></span>
+          <span class="sp"></span>
+          <button class="tb solid" data-rota="nova-auditoria">
+            + NOVA AUDITORIA
+          </button>
+          <button class="tb hide-m" data-rota="ajuda">AJUDA</button>
+        </header>
+        <!-- Área onde cada página é exibida (preenchida por render()) -->
+        <main class="conteudo" id="conteudo" tabindex="-1"></main>
+        <div
+          class="abas"
+          role="tablist"
+          aria-label="Áreas da auditoria"
+          id="abas"
+        ></div>
+      </div>
+    </div>
+    <!-- Biblioteca ExcelJS: gera os relatórios em Excel (.xlsx) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
+    <script>
+      /* ===== Modelo da auditoria: edite as perguntas aqui ===== */
+      // Áreas (temas) da auditoria e seus itens de checklist; para mudar perguntas, edite aqui
+      const AREAS = [
+        {
+          id: "tom",
+          nome: "TOM",
+          itens: [
+            "A rotina de gestão diária da manutenção (reunião e quadro) é realizada",
+            "Ordens de serviço são abertas, priorizadas e encerradas no sistema",
+            "Indicadores (disponibilidade, MTBF, MTTR) são acompanhados",
+            "O plano de manutenção preventiva está atualizado e é cumprido",
+          ],
+        },
+        {
+          id: "equipamentos-processo",
+          nome: "EQUIPAMENTOS PROCESSO",
+          itens: [],
+        },
+        {
+          id: "equipamentos-criticos",
+          nome: "EQUIPAMENTOS CRÍTICOS",
+          itens: [],
+        },
+        {
+          id: "custos",
+          nome: "CUSTOS",
+          itens: [
+            "O orçamento de manutenção é acompanhado mensalmente",
+            "Custos por equipamento ou área são apropriados",
+            "Serviços de terceiros são controlados e medidos",
+            "Desvios de custo são analisados e tratados",
+          ],
+        },
+        {
+          id: "estoque",
+          nome: "ESTOQUE",
+          itens: [
+            "O almoxarifado está organizado e identificado",
+            "O inventário é realizado e acurado",
+            "Mín./máx. e ponto de reposição estão definidos",
+            "Itens obsoletos ou parados são identificados",
+          ],
+        },
+        {
+          id: "tecnico",
+          nome: "TÉCNICO",
+          itens: [
+            "A equipe tem treinamentos e habilidades mapeados",
+            "Procedimentos e padrões estão disponíveis no local de trabalho",
+            "Segurança e bloqueio de energia (LOTO) são praticados",
+            "Ferramentas e instrumentos estão calibrados e adequados",
+          ],
+        },
+      ];
+      // Lista só com os ids das áreas
+      const AID = AREAS.map((a) => a.id);
+      // Resultados possíveis: [rótulo, peso na pontuação, cor]; N/A não entra na nota
+      const RES = {
+        C: ["Conforme", 1, "#2e9e5b"],
+        P: ["Parcial", 0.5, "#e8a317"],
+        N: ["Não conforme", 0, "#d64545"],
+        NA: ["N/A", null, "#7a8a90"],
+      };
+      // Estrutura do menu lateral (grupos e itens)
+      const MENU = [
+        {
+          itens: [
+            { id: "pagina-inicial", r: "PÁGINA INICIAL" },
+            { id: "nova-auditoria", r: "NOVA AUDITORIA" },
+            { id: "minhas-auditorias", r: "MINHAS AUDITORIAS" },
+          ],
+        },
+        {
+          itens: [
+            { id: "resultados", r: "RESULTADOS", cab: 1 },
+            { id: "dashboard", r: "DASHBOARD" },
+            { id: "unidade", r: "UNIDADE" },
+          ],
+        },
+        {
+          itens: [
+            { id: "auditar", r: "AUDITAR" },
+            { id: "resumo-auditoria", r: "RESUMO DA AUDITORIA" },
+          ],
+        },
+        {
+          itens: [
+            { id: "calendarios", r: "AGENDA" },
+            { id: "exportar-dados", r: "EXPORTAR DADOS" },
+          ],
+        },
+      ];
+      // Mapa id -> nome da página (usado no título e na aba do navegador)
+      const NOMES = { ajuda: "AJUDA" };
+      // Preenche NOMES com os itens do menu
+      MENU.forEach((g) => g.itens.forEach((i) => (NOMES[i.id] = i.r)));
+      AREAS.forEach((x) => (NOMES[x.id] = x.nome.toUpperCase())); // as áreas não estão mais no menu, mas mantêm o nome no título
+      // Atalho para document.getElementById
+      const $ = (id) => document.getElementById(id);
+      // Escapa caracteres especiais de HTML (evita código injetado em textos)
+      const esc = (t) =>
+        String(t ?? "").replace(
+          /[&<>"']/g,
+          (c) =>
+            ({
+              "&": "&amp;",
+              "<": "&lt;",
+              ">": "&gt;",
+              '"': "&quot;",
+              "'": "&#39;",
+            })[c],
+        );
+      // Gera um identificador único
+      const uid = () =>
+        Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+      // Converte data AAAA-MM-DD em DD/MM/AAAA
+      const fmtD = (d) => (d ? d.split("-").reverse().join("/") : "");
+      // Converte nota (0 a 1) em percentual
+      const pct = (s) => (s == null ? "–" : Math.round(s * 100) + "%");
+      // Cor da nota por faixa: <40% vermelho, <60% amarelo, <75% azul, demais verde
+      const bcol = (s) =>
+        s == null
+          ? "#7a8a90"
+          : s < 0.4
+            ? "#d64545"
+            : s < 0.6
+              ? "#e8a317"
+              : s < 0.75
+                ? "#2a78d6"
+                : "#2e9e5b";
+      // Estado da aplicação: auditorias, fotos, plantas, auditoria aberta e filtros
+      let S = {
+        audits: [],
+        photos: {},
+        plants: [],
+        cur: null,
+        filt: "",
+        st: "",
+        unit: "",
+        cal: { events: [] },
+      };
+
+      /* ===== armazenamento local (IndexedDB) ===== */
+      // Conexão com o banco local do navegador (IndexedDB)
+      let DB = null;
+      // Memória temporária, usada se o IndexedDB não estiver disponível
+      const mem = { audits: {}, photos: {}, plants: {}, cal: {} };
+      // Abre (ou cria) o banco local com as tabelas audits, photos e plants
+      const openDB = () =>
+        new Promise((r) => {
+          try {
+            const q = indexedDB.open("auditoria-manutencao", 2);
+            q.onupgradeneeded = () =>
+              ["audits", "photos", "plants", "cal"].forEach((s) =>
+                !q.result.objectStoreNames.contains(s) &&
+                q.result.createObjectStore(s, { keyPath: "id" }),
+              );
+            q.onsuccess = () => r(q.result);
+            q.onerror = () => r(null);
+            q.onblocked = () => r(null);
+          } catch (e) {
+            r(null);
+          }
+        });
+      // Grava ou atualiza um registro no banco
+      const put = (s, o) =>
+        DB
+          ? new Promise((r) => {
+              try {
+                const t = DB.transaction(s, "readwrite");
+                t.objectStore(s).put(o);
+                t.oncomplete = () => r(1);
+                t.onerror = () => r(0);
+              } catch (e) {
+                r(0);
+              }
+            })
+          : ((mem[s][o.id] = o), Promise.resolve(1));
+      // Apaga um registro do banco
+      const del = (s, id) =>
+        DB
+          ? new Promise((r) => {
+              try {
+                const t = DB.transaction(s, "readwrite");
+                t.objectStore(s).delete(id);
+                t.oncomplete = () => r(1);
+                t.onerror = () => r(0);
+              } catch (e) {
+                r(0);
+              }
+            })
+          : (delete mem[s][id], Promise.resolve(1));
+      // Lê todos os registros de uma tabela
+      const all = (s) =>
+        DB
+          ? new Promise((r) => {
+              try {
+                const q = DB.transaction(s, "readonly").objectStore(s).getAll();
+                q.onsuccess = () => r(q.result);
+                q.onerror = () => r([]);
+              } catch (e) {
+                r([]);
+              }
+            })
+          : Promise.resolve(Object.values(mem[s]));
+      // Temporizador para salvar com atraso enquanto o usuário digita
+      let tmr;
+      // Salva a auditoria e atualiza a data de modificação
+      const saveA = (a) => {
+        a.updated = Date.now();
+        return put("audits", a);
+      };
+      // Salva a auditoria 0,4 s após a última digitação
+      const saveSoon = (a) => {
+        clearTimeout(tmr);
+        tmr = setTimeout(() => saveA(a), 400);
+      };
+
+      /* ===== cálculo ===== */
+      // Auditoria atualmente aberta
+      const cur = () => S.audits.find((a) => a.id === S.cur);
+      // Páginas de equipamento (#eq-...) gravam seus itens na área Equipamentos processo
+      const areaOf = (h) => (h.startsWith("eq-") ? (EQUIP[h.slice(3)] || {}).area || "equipamentos-processo" : h);
+      // Equipamento da página aberta (ou null)
+      const eqCur = () => {
+        const h = location.hash.slice(1);
+        return h.startsWith("eq-") ? h.slice(3) : null;
+      };
+      // Nota de uma área: média dos itens respondidos (ignora N/A e sem resposta)
+      function aScore(a, id) {
+        const it = a.items[id].r.filter((x) => x.res && x.res !== "NA");
+        return it.length
+          ? it.reduce((s, x) => s + RES[x.res][1], 0) / it.length
+          : null;
+      }
+      // Nota geral da auditoria: média das notas das áreas
+      function tScore(a) {
+        const v = AID.map((i) => aScore(a, i)).filter((x) => x != null);
+        return v.length ? v.reduce((s, x) => s + x, 0) / v.length : null;
+      }
+      // Progresso de uma área: [itens respondidos, total de itens]
+      const prog = (a, id) => {
+        const r = a.items[id].r;
+        return [r.filter((x) => x.res).length, r.length];
+      };
+      // Total de fotos anexadas na auditoria
+      const nPhotos = (a) =>
+        AID.reduce(
+          (n, i) => n + a.items[i].r.reduce((m, q) => m + q.ph.length, 0),
+          0,
+        );
+      // Aceita apenas links que começam com https://
+      const okUrl = (u) => {
+        try {
+          return new URL(u).protocol === "https:";
+        } catch (e) {
+          return false;
+        }
+      };
+      // Extrai o domínio de um link (para exibição)
+      const host = (u) => {
+        try {
+          return new URL(u).hostname;
+        } catch (e) {
+          return u;
+        }
+      };
+      // Total de links de imagem da auditoria
+      const nLinks = (a) =>
+        AID.reduce(
+          (n, i) =>
+            n + a.items[i].r.reduce((m, q) => m + (q.links || []).length, 0),
+          0,
+        );
+      // Texto do status da auditoria
+      const stTxt = (a) =>
+        a.status === "concluida" ? "Concluída" : "Em andamento";
+      // Cor do status da auditoria
+      const stCol = (a) => (a.status === "concluida" ? "#2e9e5b" : "#e8a317");
+      // Lista ordenada de plantas conhecidas (cadastradas ou já auditadas)
+      const plantsKnown = () =>
+        [
+          ...new Set([
+            ...S.plants.map((p) => p.name),
+            ...S.audits.map((a) => a.plant),
+          ]),
+        ].sort((a, b) => a.localeCompare(b));
+      // Última auditoria com nota de cada planta
+      const latest = () => {
+        const m = {};
+        S.audits
+          .filter((a) => tScore(a) != null)
+          .forEach((a) => {
+            const k = a.plant.toLowerCase();
+            if (
+              !m[k] ||
+              a.date > m[k].date ||
+              (a.date === m[k].date && a.updated > m[k].updated)
+            )
+              m[k] = a;
+          });
+        return Object.values(m);
+      };
+      // Mostra uma mensagem temporária (erro em vermelho)
+      function toast(m, err) {
+        let t = $("toast");
+        if (!t) {
+          t = document.createElement("div");
+          t.id = "toast";
+          document.body.appendChild(t);
+        }
+        t.className = "toast" + (err ? " err" : "");
+        t.textContent = m;
+        clearTimeout(t._t);
+        t._t = setTimeout(() => t.remove(), 3500);
+      }
+
+      /* ===== menu ===== */
+      // Monta o menu lateral a partir de MENU
+      const lat = $("lateral");
+      lat.innerHTML =
+        `<button class="logo" data-rota="pagina-inicial"><span class="mk"><i></i><i></i><i></i></span>LOGO</button>` +
+        MENU.map(
+          (g) =>
+            `<div class="grupo">${g.itens.map((i) => (i.cab ? `<div class="item cab">${i.r}</div>` : `<button class="item" data-rota="${i.id}"><span>${i.r}</span><small data-c="${i.id}"></small></button>`)).join("")}</div>`,
+        ).join("");
+      // Fecha o menu lateral (celular)
+      const closeMenu = () => {
+        lat.classList.remove("open");
+        $("menuBtn").setAttribute("aria-expanded", "false");
+      };
+      // Abre/fecha o menu lateral pelo botão ☰
+      $("menuBtn").onclick = () => {
+        const o = lat.classList.toggle("open");
+        $("menuBtn").setAttribute("aria-expanded", o);
+      };
+
+      /* ===== fotos ===== */
+      // Reduz a foto (máx. 1280 px, JPEG) para ocupar menos espaço
+      function compress(file) {
+        return new Promise((ok, no) => {
+          const fr = new FileReader();
+          fr.onerror = () => no(new Error("Falha ao ler a imagem"));
+          fr.onload = () => {
+            const im = new Image();
+            im.onerror = () => no(new Error("Arquivo não é uma imagem válida"));
+            im.onload = () => {
+              const k = Math.min(1, 1280 / Math.max(im.width, im.height)),
+                c = document.createElement("canvas");
+              c.width = Math.round(im.width * k);
+              c.height = Math.round(im.height * k);
+              c.getContext("2d").drawImage(im, 0, 0, c.width, c.height);
+              ok({
+                data: c.toDataURL("image/jpeg", 0.72),
+                w: c.width,
+                h: c.height,
+              });
+            };
+            im.src = fr.result;
+          };
+          fr.readAsDataURL(file);
+        });
+      }
+      // Salva fotos escolhidas, arrastadas ou coladas no item da auditoria
+      async function addPhotos(files, area, qi) {
+        const a = cur(),
+          q = a.items[area].r[qi];
+        for (const f of files) {
+          try {
+            const p = await compress(f),
+              rec = { id: uid(), auditId: a.id, ...p };
+            S.photos[rec.id] = rec;
+            await put("photos", rec);
+            q.ph.push(rec.id);
+          } catch (e) {
+            toast(e.message, true);
+          }
+        }
+        await saveA(a);
+        render(true);
+      }
+      // Remove uma foto da auditoria e do banco
+      async function rmPhoto(id) {
+        for (const a of S.audits)
+          for (const i of AID)
+            for (const q of a.items[i].r) {
+              const k = q.ph.indexOf(id);
+              if (k > -1) {
+                q.ph.splice(k, 1);
+                await saveA(a);
+              }
+            }
+        delete S.photos[id];
+        await del("photos", id);
+      }
+      // Abre uma foto ampliada, com botões Fechar e Excluir
+      function lightbox(id) {
+        const p = S.photos[id];
+        if (!p) return;
+        const d = document.createElement("div");
+        d.className = "lb";
+        d.innerHTML = `<img alt="Foto da auditoria" src="${p.data}"><div class="row"><button class="btn sec" data-lb="x">Fechar</button><button class="btn danger" data-lb="d" data-label="Excluir foto">Excluir foto</button></div>`;
+        d.onclick = async (e) => {
+          const b = e.target.closest("[data-lb]");
+          if (e.target === d || (b && b.dataset.lb === "x")) d.remove();
+          else if (b && b.dataset.lb === "d")
+            arm(b, async () => {
+              await rmPhoto(id);
+              d.remove();
+              render(true);
+            });
+        };
+        document.body.appendChild(d);
+      }
+      // Pré-visualização temporária de link de imagem: nada é salvo, só o link
+      function linkPreview(url) {
+        if (!okUrl(url)) return;
+        const d = document.createElement("div");
+        d.className = "lb";
+        d.innerHTML = `<p class="lbmsg" style="color:#fff;margin:0;max-width:520px;text-align:center">Carregando…</p><img alt="Pré-visualização" hidden><div class="row"><button class="btn sec" data-lb="x">Fechar</button><a class="btn" href="${esc(url)}" target="_blank" rel="noopener noreferrer">Abrir em nova aba</a></div><p style="color:#cfd8dc;font-size:12px;margin:0;max-width:520px;text-align:center">Pré-visualização temporária: a imagem não é salva neste arquivo nem no backup. Apenas o link fica guardado.</p>`;
+        const im = d.querySelector("img"),
+          msg = d.querySelector(".lbmsg");
+        im.referrerPolicy = "no-referrer";
+        im.onload = () => {
+          msg.remove();
+          im.hidden = false;
+        };
+        im.onerror = () => {
+          msg.textContent =
+            "Não foi possível exibir a imagem. O link pode exigir login ou não ser um link direto de imagem; use “Abrir em nova aba”.";
+        };
+        const close = () => {
+          im.removeAttribute("src");
+          d.remove();
+        };
+        d.onclick = (e) => {
+          if (e.target === d || e.target.closest('[data-lb="x"]')) close();
+        };
+        document.body.appendChild(d);
+        im.src = url;
+      }
+      // Botões de exclusão pedem um segundo clique ('Confirmar?')
+      function arm(b, fn) {
+        if (b.dataset.arm) {
+          fn();
+          return;
+        }
+        b.dataset.arm = 1;
+        b.textContent = "Confirmar?";
+        setTimeout(() => {
+          if (b.isConnected) {
+            delete b.dataset.arm;
+            b.textContent = b.dataset.label || "Excluir";
+          }
+        }, 3000);
+      }
+
+      /* ===== arquivos ===== */
+      // Baixa ou salva um arquivo gerado pela página
+      async function saveFile(name, data) {
+        let d = null;
+        try {
+          d = await claude.use("downloads");
+        } catch (e) {}
+        if (d) {
+          try {
+            await d.save({ filename: name, data });
+            toast("Arquivo pronto.");
+          } catch (e) {
+            if (!e || e.code !== "declined")
+              toast(
+                "Não foi possível salvar: " +
+                  ((e && (e.message || e.code)) || "erro"),
+                true,
+              );
+          }
+          return;
+        }
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(new Blob([data]));
+        a.download = name;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+      }
+      // Deixa o nome do arquivo seguro (sem acentos ou símbolos)
+      const safe = (s) =>
+        String(s)
+          .normalize("NFD")
+          .replace(/[^\x00-\x7F]/g, "")
+          .replace(/[^A-Za-z0-9]+/g, "_")
+          .replace(/^_|_$/g, "");
+      // Formata a linha de cabeçalho das planilhas
+      function hdr(row) {
+        row.height = 22;
+        row.eachCell((c) => {
+          c.font = { bold: true, color: { argb: "FFFFFFFF" } };
+          c.fill = {
+            type: "pattern",
+            pattern: "solid",
+            fgColor: { argb: "FF155F82" },
+          };
+          c.alignment = { horizontal: "center", vertical: "middle" };
+        });
+      }
+      // Gera o relatório Excel de uma auditoria (resumo, itens e fotos)
+      async function reportXlsx(a) {
+        const wb = new ExcelJS.Workbook(),
+          ws = wb.addWorksheet("Resumo");
+        ws.columns = [{ width: 26 }, { width: 44 }];
+        [
+          ["Planta", a.plant],
+          ["Auditor", a.auditor],
+          ["Data", fmtD(a.date)],
+          ["Status", stTxt(a)],
+          ["Pontuação geral", pct(tScore(a))],
+          ["Fotos", nPhotos(a)],
+        ].forEach((r) => {
+          const x = ws.addRow(r);
+          x.getCell(1).font = { bold: true };
+        });
+        ws.addRow([]);
+        hdr(ws.addRow(["Área", "Pontuação"]));
+        AREAS.forEach((x) => ws.addRow([x.nome, pct(aScore(a, x.id))]));
+        const wi = wb.addWorksheet("Itens");
+        wi.columns = [
+          { width: 24 },
+          { width: 62 },
+          { width: 16 },
+          { width: 52 },
+          { width: 8 },
+          { width: 56 },
+        ];
+        hdr(
+          wi.addRow([
+            "Área",
+            "Item",
+            "Resultado",
+            "Observação",
+            "Fotos",
+            "Links de imagem",
+          ]),
+        );
+        AREAS.forEach((x) => {
+          a.items[x.id].r.forEach((q) =>
+            wi.addRow([
+              x.nome + (q.eq && EQUIP[q.eq] ? " · " + EQUIP[q.eq].nome : ""),
+              q.q,
+              q.res ? RES[q.res][0] : "Não respondido",
+              q.obs,
+              q.ph.length,
+              (q.links || [])
+                .filter((l) => okUrl(l.url))
+                .map((l) => l.url)
+                .join("\n"),
+            ]),
+          );
+          if (a.items[x.id].note)
+            wi.addRow([
+              x.nome,
+              "Observações gerais da área",
+              "",
+              a.items[x.id].note,
+              "",
+            ]);
+        });
+        wi.eachRow((r, n) => {
+          if (n > 1) r.alignment = { vertical: "top", wrapText: true };
+        });
+        const wf = wb.addWorksheet("Fotos");
+        wf.columns = [{ width: 46 }, { width: 40 }, { width: 56 }];
+        let row = 1;
+        for (const x of AREAS)
+          for (const q of a.items[x.id].r)
+            for (const pid of q.ph) {
+              const p = S.photos[pid];
+              if (!p) continue;
+              const k = Math.min(360 / p.w, 270 / p.h, 1),
+                w = Math.round(p.w * k),
+                h = Math.round(p.h * k);
+              wf.getCell(row, 1).value = x.nome + " · " + q.q;
+              wf.getCell(row, 2).value = q.obs || "";
+              wf.getRow(row).alignment = { wrapText: true, vertical: "top" };
+              wf.addImage(wb.addImage({ base64: p.data, extension: "jpeg" }), {
+                tl: { col: 2, row: row - 1 },
+                ext: { width: w, height: h },
+              });
+              wf.getRow(row).height = Math.max(20, h * 0.75 + 6);
+              row++;
+            }
+        await saveFile(
+          "Auditoria_" + safe(a.plant) + "_" + a.date + ".xlsx",
+          await wb.xlsx.writeBuffer(),
+        );
+      }
+      // Gera o Excel com o resumo de todas as auditorias
+      async function summaryXlsx() {
+        const wb = new ExcelJS.Workbook(),
+          ws = wb.addWorksheet("Auditorias");
+        ws.columns = [
+          { width: 34 },
+          { width: 12 },
+          { width: 22 },
+          { width: 16 },
+          { width: 14 },
+          ...AREAS.map(() => ({ width: 20 })),
+        ];
+        hdr(
+          ws.addRow([
+            "Planta",
+            "Data",
+            "Auditor",
+            "Status",
+            "Pontuação",
+            ...AREAS.map((a) => a.nome),
+          ]),
+        );
+        [...S.audits]
+          .sort((a, b) => b.date.localeCompare(a.date))
+          .forEach((a) =>
+            ws.addRow([
+              a.plant,
+              fmtD(a.date),
+              a.auditor,
+              stTxt(a),
+              pct(tScore(a)),
+              ...AID.map((i) => pct(aScore(a, i))),
+            ]),
+          );
+        ws.eachRow((r, n) => {
+          if (n > 1) r.alignment = { horizontal: "center" };
+        });
+        await saveFile("Auditorias_resumo.xlsx", await wb.xlsx.writeBuffer());
+      }
+      // Baixa o backup completo (auditorias, fotos e plantas) em JSON
+      const backup = () =>
+        saveFile(
+          "backup_auditorias.json",
+          JSON.stringify({
+            v: 1,
+            audits: S.audits,
+            photos: Object.values(S.photos),
+            plants: S.plants,
+            cal: calRecs(),
+          }),
+        );
+      // Restaura um backup JSON, somando ao que já existe
+      async function restore(file) {
+        try {
+          const j = JSON.parse(await file.text());
+          if (!Array.isArray(j.audits))
+            throw new Error("Arquivo de backup inválido.");
+          let n = 0;
+          for (const p of j.photos || [])
+            if (
+              p &&
+              typeof p.id === "string" &&
+              /^data:image\/jpeg;base64,/.test(p.data || "")
+            ) {
+              S.photos[p.id] = p;
+              await put("photos", p);
+            }
+          for (const a of j.audits)
+            if (
+              a &&
+              a.id &&
+              a.items &&
+              AID.every((i) => a.items[i] && Array.isArray(a.items[i].r))
+            ) {
+              const k = S.audits.findIndex((x) => x.id === a.id);
+              k > -1 ? (S.audits[k] = a) : S.audits.push(a);
+              await put("audits", a);
+              n++;
+            }
+          for (const p of j.plants || [])
+            if (p && p.name && !S.plants.some((x) => x.id === p.id)) {
+              S.plants.push(p);
+              await put("plants", p);
+            }
+          for (const r of j.cal || []) {
+            if (!r || typeof r.id !== "string") continue;
+            if (
+              /^\d{4}-\d{2}-\d{2}$/.test(r.date || "") &&
+              r.title &&
+              !S.cal.events.some((x) => x.id === r.id)
+            ) {
+              const ev = { id: r.id, date: r.date, title: String(r.title) };
+              S.cal.events.push(ev);
+              await put("cal", ev);
+            }
+          }
+          toast(n + " auditorias restauradas.");
+          render();
+        } catch (e) {
+          toast("Erro: " + e.message, true);
+        }
+      }
+      // Importa plantas de uma planilha (função disponível, sem botão na tela)
+      async function importPlants(file) {
+        try {
+          const wb = new ExcelJS.Workbook();
+          await wb.xlsx.load(await file.arrayBuffer());
+          const ws = wb.getWorksheet("TIM Data") || wb.worksheets[0];
+          let n = 0;
+          const val = (c) => {
+            let v = c.value;
+            if (v && typeof v === "object") {
+              if ("result" in v) v = v.result;
+              else if (v.richText) v = v.richText.map((t) => t.text).join("");
+              else if (v.text) v = v.text;
+            }
+            return v;
+          };
+          const rows = [];
+          ws.eachRow((r, i) => {
+            if (i < 4) return;
+            if (
+              !["BR", "BRASIL", "BRAZIL"].includes(
+                String(val(r.getCell("D")) ?? "")
+                  .trim()
+                  .toUpperCase(),
+              )
+            )
+              return;
+            const p = val(r.getCell("H"));
+            if (p) rows.push([String(p).trim(), val(r.getCell("O"))]);
+          });
+          for (const [p, s] of rows) {
+            const id = p.toLowerCase();
+            if (!S.plants.some((x) => x.id === id)) {
+              const rec = {
+                id,
+                name: p,
+                ref: typeof s === "number" ? s : null,
+              };
+              S.plants.push(rec);
+              await put("plants", rec);
+              n++;
+            }
+          }
+          toast(
+            n ? n + " plantas importadas." : "Nenhuma planta nova encontrada.",
+            !rows.length,
+          );
+          render();
+        } catch (e) {
+          toast("Erro: " + e.message, true);
+        }
+      }
+
+      /* ===== páginas ===== */
+      // HTML de um cartão de indicador
+      const kpi = (l, v, s, a) =>
+        `<div class="kpi" style="--a:${a}"><div class="l">${l}</div><div class="v">${v}</div><div class="s">${s}</div></div>`;
+      // HTML da etiqueta de status
+      const pill = (a) =>
+        `<span class="pill" style="background:${stCol(a)}">${stTxt(a)}</span>`;
+      // Aviso exibido quando não há auditoria aberta
+      const noAudit = () =>
+        `<div class="card empty"><b>Nenhuma auditoria aberta</b>Inicie uma nova auditoria ou abra uma existente para preencher.<div class="row" style="justify-content:center;margin-top:14px"><button class="btn" data-rota="nova-auditoria">Nova auditoria</button><button class="btn sec" data-rota="minhas-auditorias">Minhas auditorias</button></div></div>`;
+      // Linha de tabela de uma auditoria, com botões Abrir, Relatório e Excluir
+      function arow(a) {
+        return `<tr><td>${esc(a.plant)}</td><td>${fmtD(a.date)}</td><td>${esc(a.auditor)}</td><td>${pill(a)}</td><td><b style="color:${bcol(tScore(a))}">${pct(tScore(a))}</b></td>
+ <td><div class="row"><button class="btn sm" data-act="open" data-id="${a.id}">Abrir</button><button class="btn sm sec" data-act="rep" data-id="${a.id}">Relatório</button><button class="btn sm danger" data-act="delA" data-id="${a.id}" data-label="Excluir">Excluir</button></div></td></tr>`;
+      }
+      // Regional de uma auditoria ('Sem regional' nas antigas)
+      const regOf = (a) => a.region || "Sem regional";
+      // Média ignorando valores vazios
+      const avgOf = (v) => {
+        v = v.filter((x) => x != null);
+        return v.length ? v.reduce((s, x) => s + x, 0) / v.length : null;
+      };
+      // Última auditoria com nota de cada unidade dentro de uma lista
+      const latestOf = (list) => {
+        const m = {};
+        list
+          .filter((a) => tScore(a) != null)
+          .forEach((a) => {
+            const k = a.plant.toLowerCase();
+            if (
+              !m[k] ||
+              a.date > m[k].date ||
+              (a.date === m[k].date && a.updated > m[k].updated)
+            )
+              m[k] = a;
+          });
+        return Object.values(m);
+      };
+      // HTML de uma linha de gráfico de barras
+      const barRow = (n, v) =>
+        `<div class="ar"><span title="${esc(n)}" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(n)}</span><div class="bar"><i style="width:${(v || 0) * 100}%;background:${bcol(v)}"></i></div><b>${pct(v)}</b></div>`;
+      // Gráfico de linha em SVG (evolução da pontuação por mês)
+      function lineChart(pts) {
+        const W = 600,
+          H = 210,
+          L = 40,
+          R = 16,
+          T = 18,
+          B = 30,
+          n = pts.length,
+          x = (i) => (n === 1 ? L + (W - L - R) / 2 : L + (i * (W - L - R)) / (n - 1)),
+          y = (v) => T + (1 - v) * (H - T - B),
+          step = Math.ceil(n / 12),
+          tx = "font-size:11px;fill:var(--mut)";
+        const grid = [0, 0.5, 1]
+          .map(
+            (g) =>
+              `<line x1="${L}" x2="${W - R}" y1="${y(g)}" y2="${y(g)}" style="stroke:var(--line)"/><text x="${L - 6}" y="${y(g) + 4}" text-anchor="end" style="${tx}">${g * 100}%</text>`,
+          )
+          .join("");
+        const line =
+          n > 1
+            ? `<polyline fill="none" points="${pts.map((q, i) => x(i) + "," + y(q[1])).join(" ")}" style="stroke:var(--topo);stroke-width:2.5"/>`
+            : "";
+        const dots = pts
+          .map(
+            (q, i) =>
+              `<circle cx="${x(i)}" cy="${y(q[1])}" r="4.5" style="fill:${bcol(q[1])};stroke:var(--card);stroke-width:2"/><text x="${x(i)}" y="${y(q[1]) - 9}" text-anchor="middle" style="font-size:11px;font-weight:600;fill:var(--ink)">${pct(q[1])}</text>` +
+              (i % step === 0
+                ? `<text x="${x(i)}" y="${H - 8}" text-anchor="middle" style="${tx}">${q[0]}</text>`
+                : ""),
+          )
+          .join("");
+        return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Evolução da pontuação média">${grid}${line}${dots}</svg>`;
+      }
+      // Página inicial: filtros, indicadores e gráficos
+      function home() {
+        const byReg = S.audits.filter((a) => !S.fReg || regOf(a) === S.fReg),
+          regs = [...new Set(S.audits.map(regOf))].sort((a, b) => a.localeCompare(b)),
+          units = [...new Set(byReg.map((a) => a.plant))].sort((a, b) => a.localeCompare(b));
+        if (S.fReg && !regs.includes(S.fReg)) S.fReg = "";
+        if (S.fUni && !units.includes(S.fUni)) S.fUni = "";
+        const fa = byReg.filter((a) => !S.fUni || a.plant === S.fUni),
+          c = fa.filter((a) => a.status === "concluida"),
+          L = latestOf(fa),
+          avg = avgOf(L.map(tScore));
+        const opt = (list, v) =>
+          list.map((r) => `<option ${r === v ? "selected" : ""}>${esc(r)}</option>`).join("");
+        let charts = "";
+        if (!L.length) {
+          charts = `<div class="card empty"><b>Sem resultados para exibir</b>Responda itens de uma auditoria para os gráficos aparecerem aqui.</div>`;
+        } else {
+          const byR = {};
+          L.forEach((a) => (byR[regOf(a)] = (byR[regOf(a)] || []).concat(a)));
+          const rk = Object.entries(byR)
+            .map(([r, l]) => [r + " (" + l.length + ")", avgOf(l.map(tScore))])
+            .sort((x, y) => y[1] - x[1]);
+          const mo = {};
+          fa.filter((a) => tScore(a) != null).forEach((a) =>
+            (mo[a.date.slice(0, 7)] = (mo[a.date.slice(0, 7)] || []).concat(tScore(a))),
+          );
+          const pts = Object.keys(mo)
+            .sort()
+            .map((k) => [k.slice(5) + "/" + k.slice(2, 4), avgOf(mo[k])]);
+          const cnt = { C: 0, P: 0, N: 0, NA: 0, "": 0 };
+          L.forEach((a) => AID.forEach((i) => a.items[i].r.forEach((q) => cnt[q.res || ""]++)));
+          const tot = Object.values(cnt).reduce((s, x) => s + x, 0);
+          const seg = Object.entries(RES).map(([k, v]) => [k, v[0], v[2]]).concat([["", "Sem resposta", "var(--line)"]]);
+          charts = `<div class="cols">
+  <div class="card"><h3>Pontuação média por área</h3>${AREAS.map((x) => barRow(x.nome, avgOf(L.map((a) => aScore(a, x.id))))).join("")}</div>
+  ${S.fUni ? "" : `<div class="card"><h3>Pontuação média por regional (nº de unidades)</h3>${rk.map(([n, v]) => barRow(n, v)).join("")}</div>`}
+  <div class="card"><h3>Evolução da pontuação média</h3>${lineChart(pts)}</div>
+  <div class="card"><h3>Distribuição das respostas</h3><div class="stack">${seg.map(([k, n, col]) => (cnt[k] ? `<i title="${n}: ${cnt[k]}" style="width:${(cnt[k] / tot) * 100}%;background:${col}"></i>` : "")).join("")}</div>
+  <div class="leg">${seg.map(([k, n, col]) => `<span><i style="background:${col}"></i>${n}: <b>${cnt[k]}</b> (${Math.round((cnt[k] / tot) * 100)}%)</span>`).join("")}</div>
+  <p class="sub" style="margin:10px 0 0">Considera a última auditoria de cada unidade.</p></div></div>`;
+        }
+        return `<h2>Página inicial</h2><p class="sub">Visão geral dos resultados das auditorias. Use os filtros para analisar por regional ou unidade.</p>
+  <div class="card"><div class="row"><label class="f" style="min-width:220px">Regional<select id="hReg"><option value="">Todas as regionais</option>${opt(regs, S.fReg)}</select></label>
+  <label class="f" style="min-width:260px">Unidade<select id="hUni"><option value="">Todas as unidades</option>${opt(units, S.fUni)}</select></label>
+  ${S.fReg || S.fUni ? `<button class="btn sec sm" data-act="clrF" style="align-self:flex-end">Limpar filtros</button>` : ""}</div></div>
+  <div class="kpis">${kpi("Auditorias", fa.length, "no filtro atual", "var(--lateral)")}${kpi("Em andamento", fa.length - c.length, "ainda abertas", "var(--warn)")}${kpi("Concluídas", c.length, "finalizadas", "var(--good)")}
+  ${kpi("Unidades auditadas", new Set(fa.map((a) => a.plant.toLowerCase())).size, "unidades diferentes", "var(--s1)")}${kpi("Pontuação média", pct(avg), "última auditoria por unidade", bcol(avg))}</div>
+  ${charts}
+  <div class="card"><div class="row"><button class="btn" data-rota="nova-auditoria">+ Nova auditoria</button><button class="btn sec" data-rota="minhas-auditorias">Minhas auditorias</button></div></div>
+  <div class="card"><h3>Onde ficam os dados</h3><p class="sub" style="margin:0">Auditorias e fotos ficam salvas neste navegador, neste aparelho. Para levar para outro aparelho ou juntar auditorias de várias pessoas, use <b>Exportar dados</b> (backup e relatório em Excel).</p><p class="sub" style="margin:10px 0 0">Prefira sempre disponibilizar as evidências como um link externo a essa página. Dessa forma mantemos a informação arquivada com segurança.</p></div>`;
+      }
+      // Referência de filiais (planilha Filiais.xlsx): [REGIÃO (coluna F), FILIAL UPSIM (coluna B), UF]
+      const FILIAIS = [
+        ["CENTRO-OESTE", "ANAPOLIS", "GO"],
+        ["CENTRO-OESTE", "BRASILIA", "DF"],
+        ["NORDESTE", "EUSEBIO", "CE"],
+        ["NORDESTE", "PACO DO LUMIAR", "MA"],
+        ["NORDESTE", "PAULISTA", "PE"],
+        ["NORDESTE", "SAUIPE", "BA"],
+        ["SUDESTE", "BOA ESPERANCA", "SP"],
+        ["SUDESTE", "CEDRAL", "SP"],
+        ["SUDESTE", "DOM SILVERIO", "MG"],
+        ["SUDESTE", "ENGENHO NOGUEIRA", "MG"],
+        ["SUDESTE", "JARDINÓPOLIS", "SP"],
+        ["SUDESTE", "SERRA", "ES"],
+        ["SUDESTE", "XEREM", "RJ"],
+        ["SUL", "ALMIRANTE TAMANDARE", "PR"],
+        ["SUL", "ARAQUARI", "SC"],
+        ["SUL", "CASCA", "RS"],
+        ["SUL", "CASCAVEL", "PR"],
+        ["SUL", "MARINGA", "PR"],
+        ["SUL", "PALHOCA", "SC"],
+        ["SUL", "PONTA GROSSA", "PR"],
+        ["SUL", "SAO JOSE 01", "SC"],
+        ["SUL", "SAO JOSE DOS PINHAIS", "PR"],
+        ["SÃO PAULO", "CAIEIRAS", "SP"],
+        ["SÃO PAULO", "DIADEMA", "SP"],
+        ["SÃO PAULO", "JUNDIAI HOSPITALAR", "SP"],
+        ["SÃO PAULO", "JUNDIAI HOTEL", "SP"],
+        ["SÃO PAULO", "JUNDIAI SHOP TOWELS", "SP"],
+        ["SÃO PAULO", "JUNDIAI UNIFORMES", "SP"],
+        ["SÃO PAULO", "PIRACICABA", "SP"],
+        ["SÃO PAULO", "SANTANA", "SP"]
+      ];
+      // Regionais disponíveis (valores únicos da coluna REGIÃO)
+      const REGIOES = [...new Set(FILIAIS.map((f) => f[0]))].sort((a, b) => a.localeCompare(b));
+      // Página Nova auditoria: Regional -> Planta -> Auditor -> Data (as listas vêm da planilha Filiais)
+      function nova() {
+        if (!S.nova) S.nova = { reg: "", plant: "", aud: lastAud(), date: new Date().toISOString().slice(0, 10) };
+        const n = S.nova,
+          plantas = FILIAIS.filter((f) => f[0] === n.reg).map((f) => f[1]).sort((a, b) => a.localeCompare(b));
+        const opt = (list, v) => list.map((x) => `<option ${x === v ? "selected" : ""}>${esc(x)}</option>`).join("");
+        return `<h2>NOVA AUDITORIA</h2><p class="sub">Escolha a regional e a planta, e informe quem está auditando. As áreas ficam em AUDITAR, no menu.</p>
+  <div class="card"><div class="form"><label class="f">Regional<select id="fReg"><option value="">Selecione a regional</option>${opt(REGIOES, n.reg)}</select></label>
+  <label class="f">Planta<select id="fPlant" ${n.reg ? "" : "disabled"}><option value="">${n.reg ? "Selecione a planta" : "Selecione a regional primeiro"}</option>${opt(plantas, n.plant)}</select></label>
+  <label class="f">Auditor<input type="text" id="fAud" placeholder="Seu nome" value="${esc(n.aud)}"></label>
+  <label class="f">Data<input type="date" id="fDate" value="${n.date}"></label></div>
+  <div class="row" style="margin-top:14px"><button class="btn" data-act="start">Iniciar auditoria</button></div></div>`;
+      }
+      // Último nome de auditor usado (guardado no navegador)
+      const lastAud = () => {
+        try {
+          return localStorage.getItem("aud-nome") || "";
+        } catch (e) {
+          return "";
+        }
+      };
+      // Página Minhas auditorias: busca, filtro de status e tabela
+      function minhas() {
+        let l = [...S.audits].sort(
+          (a, b) => b.date.localeCompare(a.date) || b.updated - a.updated,
+        );
+        const f = S.filt.toLowerCase();
+        if (f)
+          l = l.filter(
+            (a) =>
+              a.plant.toLowerCase().includes(f) ||
+              a.auditor.toLowerCase().includes(f),
+          );
+        if (S.st) l = l.filter((a) => a.status === S.st);
+        return `<h2>Minhas auditorias</h2><p class="sub">${S.audits.length} auditorias</p><div class="card"><div class="row" style="margin-bottom:12px"><input type="search" id="qf" placeholder="Buscar por planta ou auditor…" value="${esc(S.filt)}" style="max-width:300px">
+  <select id="sf" style="max-width:200px"><option value="">Todos os status</option><option value="andamento" ${S.st === "andamento" ? "selected" : ""}>Em andamento</option><option value="concluida" ${S.st === "concluida" ? "selected" : ""}>Concluídas</option></select></div>
+  ${l.length ? `<div class="tw"><table><thead><tr><th>Planta</th><th>Data</th><th>Auditor</th><th>Status</th><th>Pontuação</th><th></th></tr></thead><tbody>${l.map(arow).join("")}</tbody></table></div>` : '<p class="sub" style="margin:0">Nenhuma auditoria encontrada.</p>'}</div>`;
+      }
+      // Página de uma área: checklist com resposta, observação, fotos e links
+      function area(id, eq) {
+        const a = cur();
+        if (!a) return noAudit();
+        const A = AREAS.find((x) => x.id === id),
+          d = a.items[id],
+          [n, t] = eq ? progEq(a, id, eq) : prog(a, id),
+          ref = S.plants.find(
+            (p) => p.name.toLowerCase() === a.plant.toLowerCase(),
+          );
+        return `${eq ? '<button class="btn sec sm" data-rota="' + id + '" style="margin-bottom:10px">← ' + esc(A.nome) + "</button>" : ""}<h2>${eq ? esc(EQUIP[eq].nome) : A.nome}</h2><p class="sub">${esc(a.plant)} · ${esc(a.auditor)} · ${fmtD(a.date)}${AREA_QUADROS[id] && !eq ? "" : ` · ${n}/${t} itens respondidos · pontuação da área: <b style="color:${bcol(aScore(a, id))}">${pct(aScore(a, id))}</b>`}${ref && ref.ref != null ? ` · score TIM de referência: ${pct(ref.ref)}` : ""}</p>${eq ? eqBox(eq) : temaBox(id) + quadrosBox(id)}
+  ${AREA_QUADROS[id] && !eq ? "" : d.r
+    .map(
+      (
+        q,
+        i,
+      ) => eq && q.eq !== eq ? "" : `<div class="card q ${q.res}" data-q="${i}"><div class="qt"><span>${eq ? d.r.slice(0, i + 1).filter((z) => z.eq === eq).length : i + 1}. ${esc(q.q)}${q.nv ? ` <span class="pill" style="background:var(--topo);margin-left:6px;white-space:nowrap">${esc(q.nv)}</span>` : ""}</span>${q.custom ? `<button class="btn sm sec" data-act="rmq" data-i="${i}" data-label="Remover">Remover</button>` : ""}</div>
+   <div class="resp">${Object.entries(RES)
+     .map(
+       ([k, v]) =>
+         `<button style="--c:${v[2]}" data-act="res" data-i="${i}" data-v="${k}" aria-pressed="${q.res === k}">${v[0]}</button>`,
+     )
+     .join("")}</div>
+   <textarea data-f="obs" data-i="${i}" placeholder="Observações, evidências, ação necessária…">${esc(q.obs)}</textarea>
+   <div class="ph">${q.ph.map((p) => (S.photos[p] ? `<img src="${S.photos[p].data}" alt="Foto ${i + 1}" data-act="lb" data-id="${p}">` : "")).join("")}<label class="addph">+ Foto<input type="file" accept="image/*" multiple hidden data-act="photo" data-i="${i}"></label></div>
+   <p class="sub" style="margin:8px 0 0;font-size:11.5px">Dica: arraste imagens para este item, ou clique nele e cole (Ctrl+V).</p>
+   <div class="lks">${(q.links || [])
+     .filter((l) => okUrl(l.url))
+     .map(
+       (l) =>
+         `<span class="lk"><a href="${esc(l.url)}" target="_blank" rel="noopener noreferrer">🔗 ${esc(l.label || host(l.url))}</a><button class="btn sm sec" data-act="prev" data-i="${i}" data-id="${l.id}" aria-label="Pré-visualizar imagem" title="Pré-visualizar">👁</button><button class="btn sm sec" data-act="rml" data-i="${i}" data-id="${l.id}" data-label="✕" aria-label="Remover link">✕</button></span>`,
+     )
+     .join("")}</div>
+   <div class="row" style="margin-top:8px"><input type="text" id="lk${i}" placeholder="Link da imagem (https://…)" style="flex:1;min-width:200px"><button class="btn sm" data-act="addl" data-i="${i}">Adicionar link</button></div></div>`,
+    )
+    .join("")}
+  ${AREA_QUADROS[id] && !eq ? "" : '<div class="card"><div class="row"><input type="text" id="newq" placeholder="Adicionar um item a esta área…" style="flex:1;min-width:200px"><button class="btn" data-act="addq">Adicionar item</button></div></div>'}
+  ${eq ? "" : `<div class="card"><h3>Observações gerais da área</h3><textarea data-f="note" placeholder="Pontos fortes, riscos e recomendações desta área…">${esc(d.note)}</textarea></div>`}`;
+      }
+      // Página Resumo da auditoria: nota, pontos de atenção e conclusão
+      function resumo() {
+        const a = cur();
+        if (!a) return noAudit();
+        const t = tScore(a),
+          aten = [];
+        AREAS.forEach((x) =>
+          a.items[x.id].r.forEach((q) => {
+            if (q.res === "N") aten.push([q.eq && EQUIP[q.eq] ? x.nome + " · " + EQUIP[q.eq].nome : x.nome, q]);
+          }),
+        );
+        const tot = AID.reduce((s, i) => s + a.items[i].r.length, 0),
+          resp = AID.reduce((s, i) => s + prog(a, i)[0], 0);
+        return `<h2>Resumo da auditoria</h2><p class="sub">${esc(a.plant)} · ${esc(a.auditor)} · ${fmtD(a.date)} · ${pill(a)}</p>
+  <div class="cols"><div class="card"><div class="gauge" style="background:conic-gradient(${bcol(t)} ${(t || 0) * 100}%,var(--line) 0)"><div>${pct(t)}</div></div>
+  <p class="sub" style="text-align:center;margin:10px 0 0">${resp} de ${tot} itens respondidos · ${nPhotos(a)} fotos · ${nLinks(a)} links</p></div>
+  <div class="card"><h3>Pontuação por área</h3>${AREAS.map((x) => `<div class="ar"><span>${x.nome}</span><div class="bar"><i style="width:${(aScore(a, x.id) || 0) * 100}%;background:${bcol(aScore(a, x.id))}"></i></div><b>${pct(aScore(a, x.id))}</b></div>`).join("")}</div></div>
+  <div class="card"><h3>Pontos de atenção (não conformes)</h3>${aten.length ? `<div class="tw"><table><thead><tr><th>Área</th><th>Item</th><th>Observação</th></tr></thead><tbody>${aten.map(([n, q]) => `<tr><td>${n}</td><td style="white-space:normal">${esc(q.q)}</td><td style="white-space:normal">${esc(q.obs)}</td></tr>`).join("")}</tbody></table></div>` : '<p class="sub" style="margin:0">Nenhum item não conforme.</p>'}</div>
+  <div class="card"><div class="row">${a.status === "concluida" ? `<button class="btn sec" data-act="reopen">Reabrir auditoria</button>` : `<button class="btn" data-act="finish">Concluir auditoria</button>`}<button class="btn sec" data-act="rep" data-id="${a.id}">Baixar relatório (.xlsx)</button></div>
+  ${resp < tot && a.status !== "concluida" ? `<p class="sub" style="margin:10px 0 0">Ainda há ${tot - resp} itens sem resposta. Você pode concluir assim mesmo; a pontuação considera só os respondidos.</p>` : ""}</div>`;
+      }
+      // Lista de UFs (usada no campo UF das unidades)
+      const UFS = ["AC", "AL", "AP", "AM", "BA", "CE", "DF", "ES", "GO", "MA", "MT", "MS", "MG", "PA", "PB", "PR", "PE", "PI", "RJ", "RN", "RS", "RO", "RR", "SC", "SP", "SE", "TO"];
+      const ufOpts = (sel) => UFS.map((u) => `<option ${u === sel ? "selected" : ""}>${u}</option>`).join("");
+      // UF de uma unidade: cadastro da planta, auditorias ou prefixo do nome (ex.: "SP - Jundiaí")
+      const ufOf = (name) => {
+        const k = String(name || "").toLowerCase(),
+          pl = S.plants.find((x) => x.id === k && x.uf);
+        if (pl) return pl.uf;
+        const au = S.audits.filter((a) => a.plant.toLowerCase() === k && a.uf).sort((x, y) => y.updated - x.updated)[0];
+        if (au) return au.uf;
+        const m = /^\s*([A-Za-z]{2})\s*[-–—:\/]/.exec(String(name || ""));
+        return m && UFS.includes(m[1].toUpperCase()) ? m[1].toUpperCase() : "";
+      };
+      // Grava a UF de uma unidade no cadastro de plantas
+      const setUF = async (name, uf) => {
+        const k = name.toLowerCase();
+        let rec = S.plants.find((x) => x.id === k);
+        if (!rec) {
+          rec = { id: k, name };
+          S.plants.push(rec);
+        }
+        rec.uf = uf;
+        await put("plants", rec);
+      };
+      // Página Unidade: histórico, última auditoria, fotos e links de imagem
+      function uni() {
+        const pl = plantsKnown().filter((p) =>
+          S.audits.some((a) => a.plant === p),
+        );
+        if (!pl.length)
+          return (
+            `<h2>Unidade</h2><p class="sub">Histórico por planta</p>` +
+            noAudit()
+          );
+        if (!pl.includes(S.unit)) S.unit = pl[0];
+        const H = S.audits
+            .filter((a) => a.plant === S.unit)
+            .sort(
+              (a, b) => b.date.localeCompare(a.date) || b.updated - a.updated,
+            ),
+          l = H[0];
+        const gal = [];
+        AREAS.forEach((x) =>
+          l.items[x.id].r.forEach((q) =>
+            q.ph.forEach(
+              (p) =>
+                S.photos[p] && gal.push([p, x.nome + " · " + (q.obs || q.q)]),
+            ),
+          ),
+        );
+        const lnk = [];
+        AREAS.forEach((x) =>
+          l.items[x.id].r.forEach((q, qi) =>
+            (q.links || []).forEach(
+              (k) =>
+                okUrl(k.url) && lnk.push([k.url, x.nome, qi + 1, q.q]),
+            ),
+          ),
+        );
+        const linksHtml = lnk.length
+          ? `<div class="lks" style="flex-direction:column;align-items:flex-start;margin-top:12px">${lnk.map(([u, ar, n, qt]) => `<span class="lk" style="border-radius:8px;padding:6px 6px 6px 10px;max-width:100%;align-items:flex-start"><span><a href="${esc(u)}" target="_blank" rel="noopener noreferrer">🔗 ${esc(host(u))}</a><br><span style="color:var(--mut)"><b>Tema:</b> ${esc(ar)} · <b>Pergunta ${n}:</b> ${esc(qt)}</span></span><button class="btn sm sec" data-act="prevL" data-url="${esc(u)}" title="Pré-visualizar" aria-label="Pré-visualizar imagem">👁</button></span>`).join("")}</div>`
+          : "";
+        return `<h2>Unidade</h2><p class="sub">Histórico e fotos por planta</p><div class="card"><label class="f" style="max-width:360px">Planta<select id="selU">${pl.map((p) => `<option ${p === S.unit ? "selected" : ""}>${esc(p)}</option>`).join("")}</select></label></div>
+  <div class="cols"><div class="card"><h3>Última auditoria · ${fmtD(l.date)}</h3>${AREAS.map((x) => `<div class="ar"><span>${x.nome}</span><div class="bar"><i style="width:${(aScore(l, x.id) || 0) * 100}%;background:${bcol(aScore(l, x.id))}"></i></div><b>${pct(aScore(l, x.id))}</b></div>`).join("")}<p class="sub" style="margin:10px 0 0">Pontuação geral: <b style="color:${bcol(tScore(l))}">${pct(tScore(l))}</b></p></div>
+  <div class="card"><h3>Histórico</h3><div class="tw"><table><thead><tr><th>Data</th><th>Auditor</th><th>Status</th><th>Pontuação</th><th></th></tr></thead><tbody>${H.map((a) => `<tr><td>${fmtD(a.date)}</td><td>${esc(a.auditor)}</td><td>${pill(a)}</td><td><b style="color:${bcol(tScore(a))}">${pct(tScore(a))}</b></td><td><button class="btn sm" data-act="open" data-id="${a.id}">Abrir</button></td></tr>`).join("")}</tbody></table></div></div></div>
+  <div class="card"><h3>Fotos e links de imagem da última auditoria (${gal.length + lnk.length})</h3><p class="sub">${gal.length} ${gal.length === 1 ? "foto anexada" : "fotos anexadas"} e ${lnk.length} ${lnk.length === 1 ? "link de imagem" : "links de imagem"}${lnk.length ? " (imagens guardadas fora desta página)" : ""}.</p>${gal.length ? `<div class="gal">${gal.map(([p, c]) => `<figure><img src="${S.photos[p].data}" alt="${esc(c)}" data-act="lb" data-id="${p}"><figcaption title="${esc(c)}">${esc(c)}</figcaption></figure>`).join("")}</div>` : lnk.length ? "" : '<p class="sub" style="margin:0">Sem fotos nem links de imagem nesta auditoria.</p>'}${linksHtml}</div>`;
+      }
+      // Página Dashboard: indicadores de uma auditoria (escolhida no seletor) e comparação com a anterior da mesma planta
+      function dashboard() {
+        if (!S.audits.length)
+          return `<h2>Dashboard</h2><p class="sub">Indicadores de uma auditoria</p>` + noAudit();
+        const lista = [...S.audits].sort((x, y) => y.date.localeCompare(x.date) || y.updated - x.updated),
+          a = S.audits.find((x) => x.id === S.dashId) || S.audits.find((x) => x.id === S.cur) || lista[0];
+        S.dashId = a.id;
+        // auditoria anterior da mesma planta (para calcular a variação)
+        const prev = lista.find((x) => x.id !== a.id && x.plant.toLowerCase() === a.plant.toLowerCase() && x.date < a.date && tScore(x) != null);
+        const itens = [];
+        AREAS.forEach((x) => a.items[x.id].r.forEach((q) => itens.push([x, q])));
+        const cnt = { C: 0, P: 0, N: 0, NA: 0 },
+          tot = itens.length,
+          resp = itens.filter(([, q]) => q.res).length;
+        itens.forEach(([, q]) => q.res && cnt[q.res]++);
+        const temEv = (q) => q.ph.length || (q.links || []).some((l) => okUrl(l.url)),
+          evid = itens.filter(([, q]) => q.res && temEv(q)).length,
+          aval = resp - cnt.NA,
+          t = tScore(a),
+          tp = prev ? tScore(prev) : null;
+        // variação em pontos percentuais, com seta e cor
+        const dl = (c, p) => {
+          if (c == null || p == null) return '<span style="color:var(--mut)">–</span>';
+          const d = Math.round((c - p) * 100);
+          return `<span style="color:${d > 0 ? "var(--good)" : d < 0 ? "var(--bad)" : "var(--mut)"}">${d > 0 ? "▲ +" : d < 0 ? "▼ " : "= "}${d}</span>`;
+        };
+        const sc = (l) => {
+          const v = l.filter((q) => q.res && q.res !== "NA");
+          return v.length ? v.reduce((s, q) => s + RES[q.res][1], 0) / v.length : null;
+        };
+        const sub = prev ? `${dl(t, tp)} p.p. vs ${fmtD(prev.date)}` : "sem auditoria anterior para comparar";
+        const seg = Object.entries(RES).map(([k, v]) => [v[0], v[2], cnt[k]]).concat([["Sem resposta", "var(--line)", tot - resp]]);
+        const wide = "grid-template-columns:minmax(110px,1fr) 2fr 56px 64px";
+        const aten = itens.filter(([, q]) => q.res === "N");
+        const eqRows = Object.entries(EQUIP)
+          .map(([id, e]) => [e.nome, sc(a.items[e.area].r.filter((q) => q.eq === id))])
+          .filter(([, v]) => v != null);
+        return `<h2>Dashboard</h2><p class="sub">Indicadores de uma auditoria, com comparação com a anterior da mesma planta.</p>
+  <div class="card"><div class="row"><label class="f" style="min-width:320px;flex:1;max-width:560px">Auditoria<select id="dSel">${lista.map((x) => `<option value="${x.id}" ${x.id === a.id ? "selected" : ""}>${esc(x.plant)} · ${fmtD(x.date)} · ${stTxt(x)}</option>`).join("")}</select></label>
+  <button class="btn sm" data-act="open" data-id="${a.id}" style="align-self:flex-end">Abrir auditoria</button><button class="btn sm sec" data-act="rep" data-id="${a.id}" style="align-self:flex-end">Relatório (.xlsx)</button></div>
+  <p class="sub" style="margin:10px 0 0">${esc(a.plant)} · ${esc(regOf(a))} · auditor: ${esc(a.auditor)} · ${pill(a)}</p></div>
+  <div class="kpis">${kpi("Pontuação geral", pct(t), sub, bcol(t))}${kpi("Itens respondidos", resp + "/" + tot, pct(tot ? resp / tot : null) + " do checklist", "var(--lateral)")}${kpi("Conformes", cnt.C, pct(aval > 0 ? cnt.C / aval : null) + " dos itens avaliados", "var(--good)")}${kpi("Não conformes", cnt.N, pct(aval > 0 ? cnt.N / aval : null) + " dos itens avaliados", "var(--bad)")}${kpi("Com evidência", evid, pct(resp ? evid / resp : null) + " dos respondidos", "var(--s1)")}${kpi("Fotos / links", nPhotos(a) + " / " + nLinks(a), "evidências anexadas", "var(--topo)")}</div>
+  <div class="cols">
+  <div class="card"><h3>Pontuação geral</h3><div class="gauge" style="background:conic-gradient(${bcol(t)} ${(t || 0) * 100}%,var(--line) 0)"><div>${pct(t)}</div></div><p class="sub" style="text-align:center;margin:10px 0 0">${sub}</p></div>
+  <div class="card"><h3>Distribuição das respostas</h3><div class="stack">${seg.map(([n, col, c]) => (c ? `<i title="${n}: ${c}" style="width:${(c / tot) * 100}%;background:${col}"></i>` : "")).join("")}</div>
+  <div class="leg">${seg.map(([n, col, c]) => `<span><i style="background:${col}"></i>${n}: <b>${c}</b></span>`).join("")}</div></div>
+  <div class="card"><h3>Pontuação por área (e variação em p.p.)</h3>${AREAS.map((x) => `<div class="ar" style="${wide}"><span>${x.nome}</span><div class="bar"><i style="width:${(aScore(a, x.id) || 0) * 100}%;background:${bcol(aScore(a, x.id))}"></i></div><b>${pct(aScore(a, x.id))}</b><span style="text-align:right">${dl(aScore(a, x.id), prev ? aScore(prev, x.id) : null)}</span></div>`).join("")}</div>
+  <div class="card"><h3>Andamento do preenchimento por área</h3>${AREAS.map((x) => {
+    const [n, m] = prog(a, x.id);
+    return `<div class="ar" style="${wide}"><span>${x.nome}</span><div class="bar"><i style="width:${m ? (n / m) * 100 : 0}%;background:var(--topo)"></i></div><b>${n}/${m}</b><span></span></div>`;
+  }).join("")}</div>
+  ${eqRows.length ? `<div class="card"><h3>Pontuação por equipamento</h3>${eqRows.map(([n, v]) => barRow(n, v)).join("")}</div>` : ""}
+  <div class="card"><h3>Cobertura de evidências por área</h3>${AREAS.map((x) => {
+    const r = a.items[x.id].r.filter((q) => q.res),
+      v = r.length ? r.filter(temEv).length / r.length : null;
+    return `<div class="ar"><span>${x.nome}</span><div class="bar"><i style="width:${(v || 0) * 100}%;background:var(--s1)"></i></div><b>${pct(v)}</b></div>`;
+  }).join("")}<p class="sub" style="margin:8px 0 0">Itens respondidos que têm foto ou link de imagem.</p></div></div>
+  <div class="card"><h3>Pontos de atenção (não conformes) · ${aten.length}</h3>${aten.length ? `<div class="tw"><table><thead><tr><th>Área</th><th>Item</th><th>Observação</th></tr></thead><tbody>${aten.slice(0, 10).map(([x, q]) => `<tr><td>${x.nome}${q.eq && EQUIP[q.eq] ? " · " + EQUIP[q.eq].nome : ""}</td><td style="white-space:normal">${esc(q.q)}</td><td style="white-space:normal">${esc(q.obs)}</td></tr>`).join("")}</tbody></table></div>${aten.length > 10 ? `<p class="sub" style="margin:8px 0 0">e mais ${aten.length - 10} itens. Veja todos no Resumo da auditoria.</p>` : ""}` : '<p class="sub" style="margin:0">Nenhum item não conforme.</p>'}</div>`;
+      }
+      // Página Exportar dados: relatórios e backup
+      function exp() {
+        return `<h2>Exportar dados</h2><p class="sub">Relatórios em Excel e backup dos dados deste navegador</p>
+  <div class="card"><h3>Relatórios</h3><div class="row"><button class="btn" data-act="sum" ${S.audits.length ? "" : "disabled"}>Resumo de todas as auditorias (.xlsx)</button></div><p class="sub" style="margin:10px 0 0">O relatório completo de cada auditoria (itens, observações e fotos) é baixado em “Minhas auditorias” ou no “Resumo da auditoria”.</p></div>
+  <div class="card"><h3>Backup</h3><p class="sub">Guarda auditorias e fotos em um arquivo. Use para trocar de aparelho ou juntar auditorias de várias pessoas (restaurar soma ao que já existe).</p>
+  <div class="row"><button class="btn" data-act="bak" ${S.audits.length ? "" : "disabled"}>Baixar backup (.json)</button><label class="btn sec" style="cursor:pointer">Restaurar backup<input type="file" accept=".json" hidden data-act="rest"></label></div></div>`;
+      }
+
+      /* ===== Ajuda (abas: Auditoria, Temas, Como usar) ===== */
+      // Texto da aba 'Como usar' da Ajuda
+      const comoUsar = () =>
+        `<h2>Ajuda · Como usar</h2><div class="card"><p style="margin:0 0 8px"><b>1.</b> Clique em “Nova auditoria”, escolha a planta e informe o auditor.</p><p style="margin:0 0 8px"><b>2.</b> Em AUDITAR, percorra cada área: marque Conforme, Parcial, Não conforme ou N/A, escreva observações e adicione fotos (câmera, galeria, arrastar ou colar com Ctrl+V) ou links de imagem.</p><p style="margin:0 0 8px"><b>3.</b> Tudo é salvo automaticamente neste navegador.</p><p style="margin:0 0 8px"><b>4.</b> Em “Resumo da auditoria” veja a pontuação, conclua e baixe o relatório em Excel com as fotos.</p><p style="margin:0">Pontuação: Conforme = 100%, Parcial = 50%, Não conforme = 0%; N/A e itens sem resposta não entram.</p></div>`;
+      // Nomes das abas da Ajuda (a última, em branco, é uma aba extra)
+      const AJUDA_ABAS = [
+        "AUDITORIA",
+        "TEMAS",
+        "COMO USAR",
+        "PÁGINA 4",
+        "PÁGINA 5",
+      ];
+      // Caixas da aba Temas: [título, texto inferior], na mesma ordem de TEMA_AREA
+      const TEMAS = [
+        ["TOM", "boas práticas de preenchimento"],
+        ["PROCESSOS", "manutenções"],
+        ["CRÍTICOS", "manutenções em utilidades"],
+        ["CUSTOS", "gestão de custos"],
+        ["ESTOQUE", "gestão de estoque"],
+        ["TÉCNICO", "Formações e Aproveitamento"],
+      ];
+      /* Tema -> área da auditoria correspondente (mesma ordem de TEMAS) */
+      const TEMA_AREA = [
+        "tom",
+        "equipamentos-processo",
+        "equipamentos-criticos",
+        "custos",
+        "estoque",
+        "tecnico",
+      ];
+      /* Texto explicativo de cada tema: preencha aqui, por id da área. */
+      const TEMA_TEXTO = {
+        tom: "",
+        "equipamentos-processo":
+          "Nesse tema iremos auditar a rotina de manutenção dos equipamentos de processamento dos enxovais, que são: Extratora; Túnel de Lavagem; Secador; Alimentador; Calandra e Dobrador.\nEm cada um desses equipamentos serão verificadas se as manutenções preventivas, preditivas e corretivas, estão sendo realizadas conforme Plano Preventivo de Manutenção e como é Indicado na Metodologia do documento dos Incontornáveis da Manutenção.\nDetalhes dos itens auditados serão vistos na página referente a Equipamentos de Processo.",
+        "equipamentos-criticos": "",
+        custos: "",
+        estoque: "",
+        tecnico: "",
+      };
+      // Checklists-base por equipamento (planilha Check_List_Equipamentos). Cada item: [pergunta, nível].
+      // Checklist compartilhado pelos dois secadores (aéreo e de piso)
+      const ITENS_SECADOR = [
+        "O controle de temperatura está sendo realizado com o uso de um sensor Infra Red ou com PT100?",
+        "A receita de secagem define qual temperatura para descarga dos enxovais? E qual sensor faz leitura dessa temperatura?",
+        "Existe algum tipo de vazamento no equipamento? (Vapor; Ar Comprimido; Condensado)",
+        "Qual é a condição de conservação do painel elétrico? Envie uma foto identificando o equipamento.",
+        "Existem pontos de entrada de ar falso? Envie fotos das portas laterais e da porta de carregamento",
+        "Há evidencia de uso do Thermo button para aferição da temperatura de processo, com teste realizado nos últimos 30 dias?",
+        "Há evidencia de realização da aferição da vazão do ar pelo trocador de calor? O resultado da medição foi comparado com o valor nominal apresentado pelo fabricante?",
+      ];
+      // Equipamentos da aba Equipamentos processo. Para cada um: nome (título do quadro),
+      // texto (explicativo, exibido no topo da página) e itens (perguntas do checklist; texto simples ou [texto, nível]).
+      const EQUIP = {
+        extratora: {
+          nome: "EXTRATORA",
+          texto: "",
+          itens: [
+            "Conservação e Limpeza da Extratora",
+            "Existem Vazamentos de Água, Químico ou Vapor?",
+            "O processo de lavagem atende as Boas Práticas e padrões de receitas?",
+            "Existe evidência de aferição da velocidade de Centrifugação das Extratoras?",
+            "Existe evidência de inspeções de portas e travas das portas quando ao material utilizado, aço carbono ou inox, e a montagem mecânica com pinos de trava e parafusos soldados ou com trava rosca?",
+            "Existe evidência de controle de taxa de carregamento das extratoras?",
+            "Quando recomendado, há controle da temperatura do processo durante a lavagem?",
+            "Existe evidência de uso do Thermo Button para aferição da temperatura do processo?",
+          ],
+        },
+        tunel: {
+          nome: "TÚNEL",
+          texto: "",
+          itens: [
+            "Tempo de ciclo do túnel está acima de 24 minutos?",
+            "O tempo em que o enxoval fica na zona de Lavagem com temperatura acima de 75ºC é de no mínimo 9 minutos?",
+            "A angulação do túnel, obedece ao que pede o manual do fabricante?",
+            "A taxa de carregamento condiz com o valor nominal para esse túnel?",
+            "Existe relatório de aferição de temperatura com Thermo Button?",
+            "A aferição da temperatura com Button foi realizada a menos de 30 dias?",
+          ],
+        },
+        prensa: {
+          nome: "PRENSA",
+          texto: "",
+          itens: [
+            ["Existe registro da análise de óleo da prensa?", "N1"],
+            ["A prensa está conservada (limpeza e ausência de vazamentos)?", "N1"],
+            ["O tempo da prensa está sincronizado com o tempo do túnel?", "N2"],
+            ["A condutividade e o pH da água da prensa são aferidos diariamente?", "N2"],
+            ["A prensa está livre de vazamentos de água, vapor, óleo, químico e ar comprimido?", "N2"],
+            ["A limpeza da caixa de água da prensa é realizada?", "Limpeza · 1º nível"],
+            ["A limpeza do óleo na parte superior da prensa é realizada?", "Limpeza · 2º nível"],
+          ],
+        },
+        centrifuga: {
+          nome: "CENTRÍFUGA",
+          texto: "",
+          itens: [
+            ["A centrífuga está conservada (limpeza e ausência de vazamentos)?", "N1"],
+            ["A rotação da centrifugação está de acordo com a velocidade indicada no manual do fabricante?", "N2"],
+            ["A centrífuga está livre de vazamentos de água, vapor, óleo, químico e ar comprimido?", "N2"],
+          ],
+        },
+        "secador-aereo": {
+          nome: "SECADOR AÉREO",
+          texto: "",
+          itens: ITENS_SECADOR,
+        },
+        "secador-de-piso": {
+          nome: "SECADOR DE PISO",
+          texto: "",
+          itens: ITENS_SECADOR,
+        },
+        calandra: {
+          nome: "CALANDRA",
+          texto: "",
+          itens: [
+            ["A temperatura da calha está adequada e há PT100 instalado?", "N1"],
+            ["A limpeza interna dos exaustores da calandra é realizada?", "N1"],
+            ["As condições gerais da calandra estão adequadas?", "N1"],
+            ["Existe evidência do teste de arraste, realizado 1 vez por ano?", "N2"],
+            ["A calandra está livre de vazamentos pneumáticos e de vapor, ruídos e desalinhamentos?", "N2"],
+            ["A lubrificação geral da calandra está em dia?", "N2"],
+            ["O sincronismo entre os rolos está conforme o book?", "N3"],
+            ["A limpeza dos dutos de exaustão da calandra é realizada?", "Limpeza · 2º nível"],
+          ],
+        },
+        alimentador: {
+          nome: "ALIMENTADOR",
+          texto: "",
+          itens: [
+            ["A limpeza interna dos exaustores do alimentador é realizada?", "N1"],
+            ["As condições gerais do alimentador estão adequadas?", "N1"],
+            ["O alimentador está livre de vazamentos pneumáticos, ruídos e desalinhamentos?", "N2"],
+            ["A lubrificação geral do introdutor está em dia?", "N2"],
+          ],
+        },
+        // Equipamentos críticos (utilidades): checklist a definir
+        caldeira: { area: "equipamentos-criticos", nome: "CALDEIRA", texto: "", itens: [] },
+        compressor: { area: "equipamentos-criticos", nome: "COMPRESSOR", texto: "", itens: [] },
+        gerador: { area: "equipamentos-criticos", nome: "GERADOR", texto: "", itens: [] },
+        transformador: { area: "equipamentos-criticos", nome: "TRANSFORMADOR", texto: "", itens: [] },
+        "ilha-quimica": { area: "equipamentos-criticos", nome: "ILHA QUÍMICA", texto: "", itens: [] },
+        "poco-artesiano": { area: "equipamentos-criticos", nome: "POÇO ARTESIANO", texto: "", itens: [] },
+        dobrador: {
+          nome: "DOBRADOR",
+          texto: "",
+          itens: [
+            ["As condições gerais do dobrador estão adequadas?", "N1"],
+            ["O dobrador está livre de vazamentos pneumáticos, ruídos e desalinhamentos?", "N2"],
+            ["A lubrificação geral do dobrador está em dia?", "N2"],
+          ],
+        },
+      };
+      // Cada equipamento pertence a uma área; sem "area" informada, é de Equipamentos processo
+      Object.values(EQUIP).forEach((e) => (e.area = e.area || "equipamentos-processo"));
+      // Quadros de uma área: [título, texto inferior, id do equipamento]
+      const eqDaArea = (ar) =>
+        Object.entries(EQUIP)
+          .filter(([, e]) => e.area === ar)
+          .map(([id, e]) => [e.nome, "", id]);
+      // Quadros de cada aba da auditoria. Outras abas entram aqui.
+      const AREA_QUADROS = {
+        "equipamentos-processo": { titulo: "Equipamentos", itens: eqDaArea("equipamentos-processo") },
+        "equipamentos-criticos": { titulo: "Equipamentos de utilidades", itens: eqDaArea("equipamentos-criticos") },
+      };
+      // Monta os quadros de uma aba: cada quadro é um botão que abre o checklist do equipamento
+      const quadrosBox = (id) => {
+        const q = AREA_QUADROS[id];
+        if (!q) return "";
+        return `<h3 class="quadros-tit">${esc(q.titulo)}</h3><div class="temas-grade quadros">${q.itens.map(([t, d, slug]) => `<button class="tema" data-rota="eq-${slug}"><span class="t">${esc(t)}</span><span class="d">${esc(d)}</span></button>`).join("")}</div>`;
+      };
+      // Progresso de um equipamento: [itens respondidos, total]
+      const progEq = (a, id, eq) => {
+        const r = a.items[id].r.filter((x) => x.eq === eq);
+        return [r.filter((x) => x.res).length, r.length];
+      };
+      // Garante que a auditoria tenha o checklist do equipamento (também para auditorias antigas)
+      const ensureEq = (a, eqId) => {
+        const d = a.items[(EQUIP[eqId] || {}).area || "equipamentos-processo"];
+        let mudou = false;
+        const antes = d.r.length;
+        // remove perguntas genéricas antigas que nunca foram respondidas
+        d.r = d.r.filter((q) => q.eq || q.res || q.obs || q.ph.length || (q.links || []).length);
+        if (d.r.length !== antes) mudou = true;
+        if (EQUIP[eqId]) {
+          const modelo = EQUIP[eqId].itens.map((t) => (Array.isArray(t) ? t : [t, ""]));
+          const textos = modelo.map((m) => m[0]);
+          const usada = (q) => q.res || q.obs || q.ph.length || (q.links || []).length;
+          // remove perguntas antigas do modelo que não foram usadas e não existem mais no modelo atual
+          const n0 = d.r.length;
+          d.r = d.r.filter((q) => q.eq !== eqId || q.custom || usada(q) || textos.includes(q.q));
+          if (d.r.length !== n0) mudou = true;
+          // acrescenta as perguntas do modelo que ainda não existem na auditoria
+          modelo.forEach(([txt, nv]) => {
+            if (!d.r.some((q) => q.eq === eqId && !q.custom && q.q === txt)) {
+              d.r.push({ id: uid(), q: txt, res: "", obs: "", ph: [], eq: eqId, nv });
+              mudou = true;
+            }
+          });
+        }
+        if (mudou) saveA(a);
+      };
+      // Caixa de texto no topo da página de um equipamento (texto vem de EQUIP[...].texto)
+      const eqBox = (eq) => {
+        const t = EQUIP[eq].texto;
+        return `<div class="ajuda-box tema-detalhe" style="margin-top:0"><h3>Sobre este equipamento</h3>${t ? t.split("\n").filter(Boolean).map((p) => `<p>${esc(p)}</p>`).join("") : '<p class="vazio">O texto explicativo deste equipamento será incluído.</p>'}</div>`;
+      };
+      // Página de um equipamento: caixa de texto no topo + checklist embaixo (reaproveita area())
+      function eqPagina(eqId) {
+        const a = cur();
+        if (!a) return noAudit();
+        if (!EQUIP[eqId])
+          return `<h2>Equipamento não encontrado</h2><p class="sub">Volte para Equipamentos processo.</p><button class="btn" data-rota="equipamentos-processo">Equipamentos processo</button>`;
+        ensureEq(a, eqId);
+        return area(EQUIP[eqId].area, eqId);
+      }
+      // Caixa 'Sobre este tema' exibida no topo de cada aba da auditoria (texto vem de TEMA_TEXTO)
+      const temaBox = (id) => {
+        const t = TEMA_TEXTO[id];
+        return `<div class="ajuda-box tema-detalhe" style="margin-top:0"><h3>Sobre este tema</h3>${t ? t.split("\n").filter(Boolean).map((p) => `<p>${esc(p)}</p>`).join("") : '<p class="vazio">O texto explicativo deste tema será incluído.</p>'}</div>`;
+      };
+      // Quadro explicativo do tema clicado: texto + itens verificados + atalho
+      const temaDetalhe = () => {
+        const i = TEMA_AREA.indexOf(S.tema);
+        if (i < 0) return "";
+        const ar = AREAS.find((x) => x.id === S.tema),
+          t = TEMA_TEXTO[S.tema];
+        return `<div class="ajuda-box tema-detalhe"><h3>${esc(TEMAS[i][0])} · como é auditado</h3>
+    ${t ? t.split("\n").filter(Boolean).map((p) => `<p>${esc(p)}</p>`).join("") : `<p class="vazio">O texto explicativo deste tema será incluído.</p>`}
+    ${AREA_QUADROS[ar.id] ? `<h4>Equipamentos auditados</h4><ul>${AREA_QUADROS[ar.id].itens.map(([n]) => `<li>${esc(n)}</li>`).join("")}</ul>` : `<h4>Itens verificados na auditoria</h4><ul>${ar.itens.map((q) => `<li>${esc(q)}</li>`).join("")}</ul>`}
+    <button class="btn sm" data-rota="${ar.id}">Abrir área ${esc(ar.nome)}</button></div>`;
+      };
+      // Abas da parte de baixo quando a Ajuda está aberta
+      const ajudaTabs = () => [
+        ...AJUDA_ABAS.map((n, i) => ({ id: "ajuda-" + (i + 1), n })),
+        { id: "ajuda-" + (AJUDA_ABAS.length + 1), n: "" },
+      ];
+      /* Para incluir novos textos ou imagens, acrescente entradas aqui. */
+      const AJUDA_CONTEUDO = {
+        "ajuda-1": () => `<h2>Ajuda · Auditoria de manutenção</h2>
+    <div class="ajuda-box"><p>A auditoria de manutenção avalia de forma sistemática e independente os processos, as rotinas e os resultados da área. Ela compara o que está sendo feito com o que foi planejado, com as normas e com as boas práticas. Assim, mostra se a manutenção cumpre seu papel de garantir a disponibilidade, a confiabilidade e a segurança dos ativos.</p></div>
+    <div class="ajuda-box"><h3>Objetivo</h3><p class="vazio">O texto do objetivo será incluído.</p></div>`,
+        "ajuda-2": () => `<h2>Ajuda · Temas</h2><p class="sub">Clique em um tema para ver como ele é auditado.</p><div class="temas-grade">${TEMAS.map(
+          ([t, d], i) =>
+            `<button class="tema" data-act="tema" data-id="${TEMA_AREA[i]}" aria-pressed="${S.tema === TEMA_AREA[i]}"><span class="t">${t}</span><span class="d">${d}</span></button>`,
+        ).join("")}</div>${temaDetalhe()}`,
+        "ajuda-3": () => comoUsar(),
+      };
+      // Escolhe o conteúdo da aba da Ajuda (ou aviso se ainda vazio)
+      const help = (h) => {
+        const f = AJUDA_CONTEUDO[h];
+        if (f) return f();
+        const n = +h.replace("ajuda-", "");
+        return `<h2>Ajuda · ${esc(AJUDA_ABAS[n - 1] || "Nova página")}</h2><p class="vazio">O conteúdo desta aba será incluído.</p>`;
+      };
+
+      /* ===== Agenda (abas provisórias; a função de cada uma será definida depois) ===== */
+      // Nomes das abas da página Agenda (a última, em branco, é uma aba extra)
+      const CAL_ABAS = ["CALENDÁRIO", "PÁGINA 2", "PÁGINA 3", "PÁGINA 4", "PÁGINA 5"];
+      // Abas da parte de baixo quando a Agenda está aberta
+      const calTabs = () => [
+        ...CAL_ABAS.map((n, i) => ({ id: "calendarios-" + (i + 1), n })),
+        { id: "calendarios-" + (CAL_ABAS.length + 1), n: "" },
+      ];
+      // Conteúdo de cada aba da Agenda (por enquanto, aviso de página em construção)
+      const calendarios = (h) => {
+        const n = +h.replace("calendarios-", "");
+        if (n === 1) return calPagina();
+        return `<h2>Agenda · ${esc(CAL_ABAS[n - 1] || "Nova página")}</h2><p class="sub">Esta aba ainda será estruturada.</p><div class="card empty"><b>Em construção</b>O conteúdo desta aba será incluído.</div>`;
+      };
+
+      // ----- Calendário: estado e funções (eventos e texto ficam salvos no navegador) -----
+      const MESES_PT = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
+      // Monta uma data AAAA-MM-DD (mês de 0 a 11)
+      const isoD = (y, m, d) =>
+        y + "-" + String(m + 1).padStart(2, "0") + "-" + String(d).padStart(2, "0");
+      // Data de hoje no formato AAAA-MM-DD
+      const hojeISO = () => {
+        const t = new Date();
+        return isoD(t.getFullYear(), t.getMonth(), t.getDate());
+      };
+      // Registros do calendário para o backup: texto explicativo + eventos
+      const calRecs = () => [...S.cal.events];
+      // Avança (+1) ou volta (-1) um mês na visualização do calendário
+      const calShift = (dir) => {
+        let { y, m } = S.calView;
+        m += dir;
+        if (m < 0) {
+          m = 11;
+          y--;
+        }
+        if (m > 11) {
+          m = 0;
+          y++;
+        }
+        S.calView = { y, m };
+      };
+      // Aba CALENDÁRIO: texto explicativo e eventos à esquerda, calendário do mês à direita
+      function calPagina() {
+        const t = new Date();
+        if (!S.calView) S.calView = { y: t.getFullYear(), m: t.getMonth() };
+        const { y, m } = S.calView,
+          hoje = hojeISO(),
+          sel = S.calSel || hoje,
+          evs = S.cal.events,
+          pref = isoD(y, m, 1).slice(0, 7),
+          byDay = {};
+        evs.forEach((e) => (byDay[e.date] = (byDay[e.date] || []).concat(e)));
+        const first = new Date(y, m, 1).getDay(),
+          nd = new Date(y, m + 1, 0).getDate();
+        let cells = "";
+        for (let i = 0; i < first; i++) cells += "<div></div>";
+        for (let d = 1; d <= nd; d++) {
+          const iso = isoD(y, m, d),
+            es = byDay[iso] || [];
+          cells += `<button class="cal-day${iso === hoje ? " hoje" : ""}" data-act="calDay" data-d="${iso}" aria-pressed="${iso === sel}" aria-label="${d} de ${MESES_PT[m]}${es.length ? ", " + es.length + " evento(s)" : ""}"><span class="n">${d}</span>${es.slice(0, 2).map((e) => `<span class="cal-ev" title="${esc(e.title)}">${esc(e.title)}</span>`).join("")}${es.length > 2 ? `<span class="cal-more">+${es.length - 2} mais</span>` : ""}</button>`;
+        }
+        const mes = evs
+          .filter((e) => e.date.startsWith(pref))
+          .sort((a, b) => a.date.localeCompare(b.date) || a.title.localeCompare(b.title));
+        const lista = mes.length
+          ? `<ul class="ev-list">${mes.map((e) => `<li><span><b>${fmtD(e.date).slice(0, 5)}</b> · ${esc(e.title)}</span><button class="btn sm sec" data-act="calRm" data-id="${e.id}" data-label="Excluir">Excluir</button></li>`).join("")}</ul>`
+          : '<p class="sub" style="margin:0">Nenhum evento neste mês.</p>';
+        return `<h2>Agenda · CALENDÁRIO</h2><p class="sub">Adicione eventos e navegue pelos meses.</p>
+  <div class="cols"><div class="card"><h3>Adicionar evento</h3>
+  <div class="form"><label class="f">Data<input type="date" id="calDate" value="${sel}"></label>
+  <label class="f">Evento<input type="text" id="calTitle" placeholder="Ex.: Reunião de análise de resultados" value="${esc(S.calDraft || "")}"></label></div>
+  <div class="row" style="margin-top:10px"><button class="btn" data-act="calAdd">Adicionar ao calendário</button></div>
+  <h3 style="margin-top:18px">Eventos de ${MESES_PT[m]} de ${y}</h3>${lista}</div>
+  <div class="card"><div class="cal-head"><button class="btn sec sm" data-act="calPrev" aria-label="Mês anterior">‹</button><h3>${MESES_PT[m]} ${y}</h3><button class="btn sec sm" data-act="calNext" aria-label="Próximo mês">›</button></div>
+  <div class="row" style="margin-bottom:10px"><button class="btn sec sm" data-act="calHoje">Hoje</button></div>
+  <div class="cal-grid">${["D", "S", "T", "Q", "Q", "S", "S"].map((x) => `<div class="cal-dow">${x}</div>`).join("")}${cells}</div></div></div>`;
+      }
+
+      /* ===== roteador ===== */
+      // Roteador: lê o endereço (#página) e desenha menu, abas e conteúdo
+      function render(keep) {
+        const h0 = location.hash.slice(1) || "pagina-inicial",
+          h = h0 === "ajuda" ? "ajuda-1" : h0 === "calendarios" ? "calendarios-1" : h0;
+        if (AID.includes(h)) S.lastArea = h;
+        else if (h.startsWith("eq-")) S.lastArea = areaOf(h); // lembra a última área aberta
+        if (h === "auditar") {
+          // AUDITAR abre a última área usada (ou TOM), com as abas dos temas
+          location.replace("#" + (S.lastArea || "tom"));
+          return;
+        }
+        if (h.startsWith("auditoria-")) {
+          const id = h.slice(10);
+          if (S.audits.some((a) => a.id === id)) {
+            S.cur = id;
+            location.hash = "tom";
+          } else location.hash = "minhas-auditorias";
+          return;
+        }
+        const a = cur(),
+          isArea = AID.includes(h) || h === "resumo-auditoria" || h.startsWith("eq-"),
+          isAj = h.startsWith("ajuda-"),
+          isCal = h.startsWith("calendarios-"),
+          cv = $("conteudo"),
+          sy = cv.scrollTop;
+        $("tituloPainel").textContent =
+          isArea && a
+            ? a.plant + " · " + fmtD(a.date)
+            : isAj
+              ? "AJUDA"
+              : isCal ? "AGENDA" : NOMES[h] || "";
+        document
+          .querySelectorAll(".item[data-rota]")
+          .forEach((b) =>
+            b.dataset.rota === (isCal ? "calendarios" : AID.includes(h) || h.startsWith("eq-") ? "auditar" : h)
+              ? b.setAttribute("aria-current", "page")
+              : b.removeAttribute("aria-current"),
+          );
+        document.querySelectorAll("[data-c]").forEach((s) => {
+          const i = s.dataset.c;
+          s.textContent =
+            a && AID.includes(i)
+              ? prog(a, i).join("/")
+              : i === "minhas-auditorias" && S.audits.length
+                ? S.audits.length
+                : "";
+        });
+        $("abas").innerHTML =
+          (isArea
+            ? [
+                ...AREAS.map((x) => ({
+                  id: x.id,
+                  n: x.nome,
+                  ok: a && done(a, x.id),
+                })),
+                { id: "resumo-auditoria", n: "RESUMO" },
+              ]
+            : isAj
+              ? ajudaTabs()
+              : isCal
+                ? calTabs()
+                : []
+          )
+            .map(
+              (t) =>
+                `<button class="aba" role="tab" data-rota="${t.id}" aria-selected="${t.id === areaOf(h)}"${t.n ? "" : ' aria-label="Nova página"'}>${t.n}${t.ok ? ' <span class="ok">✓</span>' : ""}</button>`,
+            )
+            .join("") +
+          `<span class="status">${S.audits.length} auditorias · salvas neste navegador${DB ? "" : " (modo temporário)"}</span>`;
+        const P = {
+          "pagina-inicial": home,
+          "nova-auditoria": nova,
+          "minhas-auditorias": minhas,
+          "resumo-auditoria": resumo,
+          unidade: uni,
+          "exportar-dados": exp,
+          dashboard: dashboard,
+        };
+        cv.innerHTML = h.startsWith("eq-")
+          ? eqPagina(h.slice(3))
+          : AID.includes(h)
+          ? area(h)
+          : isAj
+            ? help(h)
+            : isCal ? calendarios(h) : (P[h] || home)();
+        document.title =
+          (isAj ? "Ajuda" : isCal ? "Agenda" : NOMES[h] || "Início") + " · Auditoria da Manutenção";
+        cv.scrollTop = keep ? sy : 0;
+      }
+      // Indica se todos os itens de uma área foram respondidos (✓ na aba)
+      const done = (a, id) => {
+        const r = a.items[id].r;
+        return r.length && r.every((x) => x.res);
+      };
+      // Ao mudar de página (#), fecha o menu e redesenha
+      addEventListener("hashchange", () => {
+        closeMenu();
+        render();
+      });
+
+      /* ===== eventos ===== */
+      // Cliques: navegação (data-rota) e ações dos botões (data-act)
+      document.addEventListener("click", async (e) => {
+        const r = e.target.closest("[data-rota]");
+        if (r) {
+          location.hash = r.dataset.rota;
+          return;
+        }
+        const b = e.target.closest("[data-act]");
+        if (!b || b.tagName === "INPUT") return;
+        const act = b.dataset.act,
+          a = cur(),
+          id = b.dataset.id,
+          i = +b.dataset.i,
+          h = areaOf(location.hash.slice(1));
+        if (act === "res") {  // Marca o resultado do item (Conforme, Parcial, Não conforme, N/A)
+          const q = a.items[h].r[i];
+          q.res = q.res === b.dataset.v ? "" : b.dataset.v;
+          await saveA(a);
+          render(true);
+        } else if (act === "lb") lightbox(id);  // Amplia uma foto
+        else if (act === "addl") {  // Adiciona link de imagem ao item
+          const u = $("lk" + i).value.trim();
+          if (!okUrl(u)) {
+            toast("Informe um link começando com https://", true);
+            return;
+          }
+          const q = a.items[h].r[i];
+          (q.links = q.links || []).push({ id: uid(), url: u });
+          await saveA(a);
+          render(true);
+        } else if (act === "rml")  // Remove link (pede confirmação)
+          arm(b, async () => {
+            const q = a.items[h].r[i];
+            q.links = (q.links || []).filter((l) => l.id !== id);
+            await saveA(a);
+            render(true);
+          });
+        else if (act === "addP") {  // Cadastra uma planta
+          const n = $("newPlant").value.trim();
+          if (!n) return;
+          const k = n.toLowerCase();
+          if (!S.plants.some((p) => p.id === k)) {
+            const rec = { id: k, name: n, uf: $("newUF").value };
+            S.plants.push(rec);
+            await put("plants", rec);
+          }
+          render(true);
+        } else if (act === "addq") {  // Adiciona um item extra ao checklist da área
+          const t = $("newq").value.trim();
+          if (!t) return;
+          a.items[h].r.push({
+            id: uid(),
+            q: t,
+            res: "",
+            obs: "",
+            ph: [],
+            custom: 1,
+            eq: eqCur(),
+          });
+          await saveA(a);
+          render(true);
+        } else if (act === "rmq")  // Remove item extra (pede confirmação)
+          arm(b, async () => {
+            const q = a.items[h].r[i];
+            for (const p of q.ph) {
+              delete S.photos[p];
+              await del("photos", p);
+            }
+            a.items[h].r.splice(i, 1);
+            await saveA(a);
+            render(true);
+          });
+        else if (act === "start") {  // Cria e inicia uma nova auditoria
+          const p = $("fPlant").value.trim(),
+            au = $("fAud").value.trim(),
+            rg = $("fReg").value.trim(),
+            uf = (FILIAIS.find((f) => f[0] === $("fReg").value && f[1] === $("fPlant").value) || [])[2] || "",
+            d = $("fDate").value;
+          if (!p || !rg || !au || !d) {
+            toast("Preencha regional, planta, auditor e data.", true);
+            return;
+          }
+          try {
+            localStorage.setItem("aud-nome", au);
+          } catch (x) {}
+          const items = {};
+          AREAS.forEach(
+            (x) =>
+              (items[x.id] = {
+                r: x.itens.map((q) => ({
+                  id: uid(),
+                  q,
+                  res: "",
+                  obs: "",
+                  ph: [],
+                })),
+                note: "",
+              }),
+          );
+          const n = {
+            id: uid(),
+            plant: p,
+            region: rg,
+            uf,
+            auditor: au,
+            date: d,
+            status: "andamento",
+            items,
+            created: Date.now(),
+            updated: Date.now(),
+          };
+          Object.keys(EQUIP).forEach((e) => ensureEq(n, e)); // cria o checklist de cada equipamento
+          S.audits.push(n);
+          await put("audits", n);
+          if (uf) await setUF(p, uf);
+          S.nova = null; // limpa o formulário para a próxima auditoria
+          if (!DB)
+            toast(
+              "Armazenamento indisponível: os dados serão perdidos ao fechar a página.",
+              true,
+            );
+          location.hash = "auditoria-" + n.id;
+        } else if (act === "open") location.hash = "auditoria-" + id;  // Abre uma auditoria existente
+        else if (act === "rep") {  // Baixa o relatório Excel
+          const x = S.audits.find((z) => z.id === id);
+          if (x)
+            reportXlsx(x).catch((er) => toast("Erro: " + er.message, true));
+        } else if (act === "delA")  // Exclui a auditoria e suas fotos (pede confirmação)
+          arm(b, async () => {
+            const x = S.audits.find((z) => z.id === id);
+            for (const k of AID)
+              for (const q of x.items[k].r)
+                for (const p of q.ph) {
+                  delete S.photos[p];
+                  await del("photos", p);
+                }
+            S.audits = S.audits.filter((z) => z.id !== id);
+            await del("audits", id);
+            if (S.cur === id) S.cur = null;
+            render(true);
+          });
+        else if (act === "finish") {  // Conclui a auditoria
+          a.status = "concluida";
+          await saveA(a);
+          toast("Auditoria concluída.");
+          render(true);
+        } else if (act === "reopen") {  // Reabre a auditoria
+          a.status = "andamento";
+          await saveA(a);
+          render(true);
+        } else if (act === "sum")  // Baixa o resumo de todas as auditorias
+          summaryXlsx().catch((er) => toast("Erro: " + er.message, true));
+        else if (act === "bak") backup();  // Baixa o backup JSON
+        else if (act === "prevL") linkPreview(b.dataset.url);  // Pré-visualiza um link (página Unidade)
+        else if (act === "prev") {  // Pré-visualiza um link (dentro do item)
+          const l = (a.items[h].r[i].links || []).find((x) => x.id === id);
+          if (l) linkPreview(l.url);
+        } else if (act === "calPrev") {
+          calShift(-1);
+          render(true);
+        } else if (act === "calNext") {
+          calShift(1);
+          render(true);
+        } else if (act === "calHoje") {
+          S.calView = null;
+          S.calSel = hojeISO();
+          render(true);
+        } else if (act === "calDay") {
+          S.calSel = b.dataset.d;
+          render(true);
+        } else if (act === "calAdd") {
+          const dt = $("calDate").value,
+            ttl = $("calTitle").value.trim();
+          if (!dt || !ttl) {
+            toast("Informe a data e o evento.", true);
+            return;
+          }
+          const ev = { id: "ev-" + uid(), date: dt, title: ttl };
+          S.cal.events.push(ev);
+          await put("cal", ev);
+          S.calDraft = "";
+          S.calSel = dt;
+          S.calView = { y: +dt.slice(0, 4), m: +dt.slice(5, 7) - 1 };
+          toast("Evento adicionado.");
+          render(true);
+        } else if (act === "calRm") {
+          arm(b, async () => {
+            S.cal.events = S.cal.events.filter((x) => x.id !== id);
+            await del("cal", id);
+            render(true);
+          });
+        } else if (act === "clrF") {  // Limpa os filtros da página inicial
+          S.fReg = "";
+          S.fUni = "";
+          render(true);
+        } else if (act === "tema") {  // Abre/fecha o quadro explicativo do tema
+          S.tema = S.tema === id ? "" : id;
+          render(true);
+          const d = document.querySelector(".tema-detalhe");
+          if (d) d.scrollIntoView({ behavior: "smooth", block: "nearest" });
+        }
+      });
+      // Digitação: salva observações e filtros; sugere a regional pela planta
+      document.addEventListener("input", (e) => {
+        const t = e.target,
+          a = cur(),
+          h = areaOf(location.hash.slice(1));
+        if (t.dataset.f === "obs") {
+          a.items[h].r[+t.dataset.i].obs = t.value;
+          saveSoon(a);
+        } else if (t.dataset.f === "note") {
+          a.items[h].note = t.value;
+          saveSoon(a);
+        } else if (t.id === "calTitle") {
+          S.calDraft = t.value;
+        } else if (t.id === "fAud") {
+          S.nova.aud = t.value;
+        } else if (t.id === "qf") {
+          S.filt = t.value;
+          const p = t.selectionStart;
+          render(true);
+          const n = $("qf");
+          n.focus();
+          n.setSelectionRange(p, p);
+        }
+      });
+      // Seleções e arquivos: fotos, backup, filtros e unidade
+      document.addEventListener("change", (e) => {
+        const t = e.target;
+        if (t.dataset.act === "photo" && t.files.length) {
+          addPhotos([...t.files], areaOf(location.hash.slice(1)), +t.dataset.i);
+          t.value = "";
+        } else if (t.dataset.act === "impP" && t.files[0]) {
+          importPlants(t.files[0]);
+          t.value = "";
+        } else if (t.dataset.act === "rest" && t.files[0]) {
+          restore(t.files[0]);
+          t.value = "";
+        } else if (t.id === "sf") {
+          S.st = t.value;
+          render(true);
+        } else if (t.id === "selU") {
+          S.unit = t.value;
+          render(true);
+        } else if (t.id === "fReg") {
+          S.nova.reg = t.value;
+          S.nova.plant = "";
+          render(true);
+        } else if (t.id === "fPlant") {
+          S.nova.plant = t.value;
+        } else if (t.id === "fDate") {
+          S.nova.date = t.value;
+        } else if (t.id === "dSel") {
+          S.dashId = t.value;
+          render(true);
+        } else if (t.id === "calDate") {
+          S.calSel = t.value;
+        } else if (t.id === "hReg") {
+          S.fReg = t.value;
+          S.fUni = "";
+          render(true);
+        } else if (t.id === "hUni") {
+          S.fUni = t.value;
+          render(true);
+        }
+      });
+
+      /* ===== arrastar, colar e Enter ===== */
+      // Filtra apenas arquivos de imagem
+      const imgs = (fs) => [...fs].filter((f) => f.type.startsWith("image/"));
+      // Descobre o número da pergunta onde o usuário soltou/colou uma imagem
+      const qIdx = (el) => {
+        const c = el && el.closest ? el.closest(".q") : null;
+        return c ? +c.dataset.q : -1;
+      };
+      // Arrastar imagem: destaca a pergunta sob o cursor
+      addEventListener("dragover", (e) => {
+        e.preventDefault();
+        document
+          .querySelectorAll(".q.dz")
+          .forEach((x) => x.classList.remove("dz"));
+        const c = e.target.closest && e.target.closest(".q");
+        if (c) c.classList.add("dz");
+      });
+      // Soltar imagem sobre uma pergunta para anexá-la
+      addEventListener("drop", (e) => {
+        e.preventDefault();
+        document
+          .querySelectorAll(".q.dz")
+          .forEach((x) => x.classList.remove("dz"));
+        const h = areaOf(location.hash.slice(1)),
+          f = imgs(e.dataTransfer.files);
+        if (!AID.includes(h) || !cur() || !f.length) return;
+        const i = qIdx(e.target);
+        if (i < 0) {
+          toast("Solte a imagem sobre o item desejado.", true);
+          return;
+        }
+        addPhotos(f, h, i);
+      });
+      // Colar imagem (Ctrl+V) no item selecionado
+      addEventListener("paste", (e) => {
+        const h = areaOf(location.hash.slice(1));
+        if (!AID.includes(h) || !cur()) return;
+        const f = imgs(e.clipboardData ? e.clipboardData.files : []);
+        if (!f.length) return;
+        const i = qIdx(document.activeElement);
+        if (i < 0) {
+          toast(
+            "Clique no item (por exemplo, na observação) antes de colar a imagem.",
+            true,
+          );
+          return;
+        }
+        e.preventDefault();
+        addPhotos(f, h, i);
+      });
+      // Enter no campo de link adiciona o link
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" && e.target.id && e.target.id.startsWith("lk")) {
+          const b = e.target.parentElement.querySelector('[data-act="addl"]');
+          if (b) b.click();
+        }
+      });
+
+      /* ===== início ===== */
+      // Inicialização: abre o banco, carrega os dados salvos e desenha a página
+      (async () => {
+        DB = await openDB();
+        S.audits = await all("audits");
+        S.plants = await all("plants");
+        S.cal.events = (await all("cal")).filter((r) => r.date && r.title);
+        (await all("photos")).forEach((p) => (S.photos[p.id] = p));
+        if (!DB)
+          toast(
+            "Armazenamento do navegador indisponível: os dados não serão guardados ao fechar a página.",
+            true,
+          );
+        render();
+      })();
+      render();
+    </script>
+  </body>
+</html>
