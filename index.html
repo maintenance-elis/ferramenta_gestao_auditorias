@@ -1164,6 +1164,7 @@
           itens: [
             { id: "calendarios", r: "AGENDA" },
             { id: "exportar-dados", r: "EXPORTAR DADOS" },
+            { id: "auditar", r: "ACESSO AOS CHECKLISTS" },
           ],
         },
       ];
@@ -2353,9 +2354,32 @@
             ["A lubrificação geral do introdutor está em dia?", "N2"],
           ],
         },
-        // Equipamentos críticos (utilidades): checklist a definir
-        caldeira: { area: "equipamentos-criticos", nome: "CALDEIRA", texto: "", itens: [] },
-        compressor: { area: "equipamentos-criticos", nome: "COMPRESSOR", texto: "", itens: [] },
+        // Equipamentos críticos (utilidades)
+        caldeira: {
+          area: "equipamentos-criticos",
+          nome: "CALDEIRA",
+          texto: "",
+          itens: [
+            "Existe Laudo de NR13 dentro da validade de 1 ano? (Anexar em Ordem de Serviço do Tom, em Manutenção Não Planejada)",
+            "Existe histórico de manutenções geradas a partir de recomendações do Laudo de NR13? Foram corrigidas as inconformidades apontadas? (Evidenciar com Ordem de Serviço do TOM)",
+            "Existe ART da NR13, incluindo a inspeção do vaso de pressão da caldeira?",
+            "Existe Laudo de calibração de manômetros e válvulas de segurança?",
+            "Checar instalações elétricas, verificando estado e NR10 em ligações e painéis elétricos. (Evidenciar com fotos)",
+            "Existem pontos de vazamentos? Checar dutos em geral, estrutura da caldeira e tanque de condensado. (Evidenciar com fotos)",
+            "Existe rotina de preenchimento de check list diário da caldeira?",
+          ],
+        },
+        compressor: {
+          area: "equipamentos-criticos",
+          nome: "COMPRESSOR",
+          texto: "",
+          itens: [
+            "Possuí histórico de manutenção, seja em contrato com o fabricante ou em Ordens de Serviço realizadas pela própria planta? (Evidenciar com Laudo/ Relatório de Visita e/ou Ordens de Serviço)",
+            "Existe Laudo NR13 de inspeção dos vasos de pressão do compressor e do acumulador?",
+            "Existe ART recolhida para o laudo de NR13?",
+            "Existe Laudo de calibração de manômetros e válvulas de segurança?",
+          ],
+        },
         gerador: { area: "equipamentos-criticos", nome: "GERADOR", texto: "", itens: [] },
         transformador: { area: "equipamentos-criticos", nome: "TRANSFORMADOR", texto: "", itens: [] },
         "ilha-quimica": { area: "equipamentos-criticos", nome: "ILHA QUÍMICA", texto: "", itens: [] },
@@ -2388,6 +2412,30 @@
         if (!q) return "";
         return `<h3 class="quadros-tit">${esc(q.titulo)}</h3><div class="temas-grade quadros">${q.itens.map(([t, d, slug]) => `<button class="tema" data-rota="eq-${slug}"><span class="t">${esc(t)}</span><span class="d">${esc(d)}</span></button>`).join("")}</div>`;
       };
+      // Visualização dos checklists de todas as áreas sem exigir uma auditoria aberta.
+      // Nesta modalidade, o conteúdo é somente leitura; respostas e evidências exigem auditoria.
+      function checklistSemAuditoria(id, eqId) {
+        const A = AREAS.find((x) => x.id === id);
+        if (!A) return `<h2>Checklist não encontrado</h2>`;
+        if (eqId) {
+          const eq = EQUIP[eqId];
+          if (!eq) return `<h2>Equipamento não encontrado</h2>`;
+          const itens = eq.itens.map((item) => Array.isArray(item) ? item : [item, ""]);
+          return `<button class="btn sec sm" data-rota="${id}" style="margin-bottom:10px">← ${esc(A.nome)}</button>
+            <h2>${esc(eq.nome)}</h2><p class="sub">Checklist para consulta · somente leitura</p>${eqBox(eqId)}
+            ${itens.length ? itens.map(([q, nv], i) => `<div class="card q"><div class="qt"><span>${i + 1}. ${esc(q)}</span>${nv ? `<span class="pill" style="background:var(--topo);margin-left:6px">${esc(nv)}</span>` : ""}</div></div>`).join("") : `<div class="card empty">As perguntas deste checklist ainda serão incluídas.</div>`}
+            <div class="card"><p class="sub" style="margin:0">Para registrar respostas, observações e fotos, abra ou inicie uma auditoria.</p></div>`;
+        }
+        const q = AREA_QUADROS[id];
+        if (q) {
+          return `<h2>${A.nome}</h2><p class="sub">${esc(q.titulo)} · selecione um equipamento para consultar seu checklist.</p>
+            ${temaBox(id)}${quadrosBox(id)}
+            <div class="card"><p class="sub" style="margin:0">Para registrar respostas, observações e fotos, abra ou inicie uma auditoria.</p></div>`;
+        }
+        return `<h2>${A.nome}</h2><p class="sub">Checklist da área · somente leitura</p>${temaBox(id)}
+          ${A.itens.map((item, i) => `<div class="card q"><div class="qt"><span>${i + 1}. ${esc(item)}</span></div></div>`).join("")}
+          <div class="card"><p class="sub" style="margin:0">Para registrar respostas, observações e fotos, abra ou inicie uma auditoria.</p></div>`;
+      }
       // Progresso de um equipamento: [itens respondidos, total]
       const progEq = (a, id, eq) => {
         const r = a.items[id].r.filter((x) => x.eq === eq);
@@ -2559,8 +2607,9 @@
         if (AID.includes(h)) S.lastArea = h;
         else if (h.startsWith("eq-")) S.lastArea = areaOf(h); // lembra a última área aberta
         if (h === "auditar") {
-          // AUDITAR abre a última área usada (ou TOM), com as abas dos temas
-          location.replace("#" + (S.lastArea || "tom"));
+          // Atalho de acesso: abre o primeiro checklist e disponibiliza todas as abas,
+          // mesmo quando nenhuma auditoria foi iniciada.
+          location.replace("#tom");
           return;
         }
         if (h.startsWith("auditoria-")) {
@@ -2631,9 +2680,9 @@
           dashboard: dashboard,
         };
         cv.innerHTML = h.startsWith("eq-")
-          ? eqPagina(h.slice(3))
+          ? a ? eqPagina(h.slice(3)) : checklistSemAuditoria(areaOf(h), h.slice(3))
           : AID.includes(h)
-          ? area(h)
+            ? a ? area(h) : checklistSemAuditoria(h)
           : isAj
             ? help(h)
             : isCal ? calendarios(h) : (P[h] || home)();
