@@ -1895,11 +1895,11 @@
         v = v.filter((x) => x != null);
         return v.length ? v.reduce((s, x) => s + x, 0) / v.length : null;
       };
-      // Última auditoria com nota de cada unidade dentro de uma lista
+      // Última auditoria concluída com nota de cada unidade (somente concluídas entram nos indicadores de pontuação)
       const latestOf = (list) => {
         const m = {};
         list
-          .filter((a) => tScore(a) != null)
+          .filter((a) => a.status === "concluida" && tScore(a) != null)
           .forEach((a) => {
             const k = a.plant.toLowerCase();
             if (
@@ -1910,6 +1910,28 @@
               m[k] = a;
           });
         return Object.values(m);
+      };
+      // Auditoria mais recente por unidade, independentemente do status, para medir o preenchimento
+      const latestAuditOf = (list) => {
+        const m = {};
+        list.forEach((a) => {
+          const k = a.plant.toLowerCase();
+          if (
+            !m[k] ||
+            a.date > m[k].date ||
+            (a.date === m[k].date && a.updated > m[k].updated)
+          ) m[k] = a;
+        });
+        return Object.values(m);
+      };
+      // Percentual de itens preenchidos na auditoria (inclui respostas N/A)
+      const fillRate = (a) => {
+        const total = AID.reduce((n, id) => n + a.items[id].r.length, 0);
+        const answered = AID.reduce(
+          (n, id) => n + a.items[id].r.filter((q) => !!q.res).length,
+          0,
+        );
+        return total ? answered / total : 0;
       };
       // HTML de uma linha de gráfico de barras
       const barRow = (n, v) =>
@@ -1958,12 +1980,23 @@
         const fa = byReg.filter((a) => !S.fUni || a.plant === S.fUni),
           c = fa.filter((a) => a.status === "concluida"),
           L = latestOf(fa),
+          selectedAudits = latestAuditOf(fa),
+          fillAvg = avgOf(selectedAudits.map(fillRate)),
           avg = avgOf(L.map(tScore));
         const opt = (list, v) =>
           list.map((r) => `<option ${r === v ? "selected" : ""}>${esc(r)}</option>`).join("");
         let charts = "";
         if (!L.length) {
-          charts = `<div class="card empty"><b>Sem resultados para exibir</b>Responda itens de uma auditoria para os gráficos aparecerem aqui.</div>`;
+          const emptyBars = AREAS.map((x) => barRow(x.nome, 0)).join("");
+          const emptyPts = [];
+          const emptyCnt = { C: 0, P: 0, N: 0, NA: 0, "": 0 };
+          const emptySeg = Object.entries(RES).map(([k, v]) => [k, v[0], v[2]]).concat([["", "Sem resposta", "var(--line)"]]);
+          charts = `<div class="cols">
+  <div class="card"><h3>Pontuação média por área</h3>${emptyBars}</div>
+  ${S.fUni ? "" : `<div class="card"><h3>Pontuação média por regional (nº de unidades)</h3><div class="empty">Sem auditorias concluídas para comparar regionais.</div>`}
+  <div class="card"><h3>Evolução da pontuação média</h3><div class="empty">A evolução será exibida após a conclusão de auditorias.</div></div>
+  <div class="card"><h3>Distribuição das respostas</h3><div class="stack"></div><div class="leg">${emptySeg.map(([k, n]) => `<span>${n}: <b>0</b> (0%)</span>`).join("")}</div>
+  <p class="sub" style="margin:10px 0 0">A pontuação considera somente auditorias concluídas e utiliza a última concluída de cada unidade.</p></div></div>`;
         } else {
           const byR = {};
           L.forEach((a) => (byR[regOf(a)] = (byR[regOf(a)] || []).concat(a)));
@@ -1971,7 +2004,7 @@
             .map(([r, l]) => [r + " (" + l.length + ")", avgOf(l.map(tScore))])
             .sort((x, y) => y[1] - x[1]);
           const mo = {};
-          fa.filter((a) => tScore(a) != null).forEach((a) =>
+          fa.filter((a) => a.status === "concluida" && tScore(a) != null).forEach((a) =>
             (mo[a.date.slice(0, 7)] = (mo[a.date.slice(0, 7)] || []).concat(tScore(a))),
           );
           const pts = Object.keys(mo)
@@ -1987,14 +2020,14 @@
   <div class="card"><h3>Evolução da pontuação média</h3>${lineChart(pts)}</div>
   <div class="card"><h3>Distribuição das respostas</h3><div class="stack">${seg.map(([k, n, col]) => (cnt[k] ? `<i title="${n}: ${cnt[k]}" style="width:${(cnt[k] / tot) * 100}%;background:${col}"></i>` : "")).join("")}</div>
   <div class="leg">${seg.map(([k, n, col]) => `<span><i style="background:${col}"></i>${n}: <b>${cnt[k]}</b> (${Math.round((cnt[k] / tot) * 100)}%)</span>`).join("")}</div>
-  <p class="sub" style="margin:10px 0 0">Considera a última auditoria de cada unidade.</p></div></div>`;
+  <p class="sub" style="margin:10px 0 0">A pontuação considera somente auditorias concluídas e utiliza a última concluída de cada unidade.</p></div></div>`;
         }
-        return `<h2>Página inicial</h2><p class="sub">Visão geral dos resultados das auditorias. Use os filtros para analisar por regional ou unidade.</p>
+        return `<h2>Página inicial</h2><p class="sub">Visão geral dos resultados das auditorias. A pontuação considera somente auditorias concluídas; o indicador Preenchimento mostra o avanço das auditorias mais recentes. Use os filtros para analisar por regional ou unidade.</p>
   <div class="card"><div class="row"><label class="f" style="min-width:220px">Regional<select id="hReg"><option value="">Todas as regionais</option>${opt(regs, S.fReg)}</select></label>
   <label class="f" style="min-width:260px">Unidade<select id="hUni"><option value="">Todas as unidades</option>${opt(units, S.fUni)}</select></label>
   ${S.fReg || S.fUni ? `<button class="btn sec sm" data-act="clrF" style="align-self:flex-end">Limpar filtros</button>` : ""}</div></div>
   <div class="kpis">${kpi("Auditorias", fa.length, "no filtro atual", "var(--lateral)")}${kpi("Em andamento", fa.length - c.length, "ainda abertas", "var(--warn)")}${kpi("Concluídas", c.length, "finalizadas", "var(--good)")}
-  ${kpi("Unidades auditadas", new Set(fa.map((a) => a.plant.toLowerCase())).size, "unidades diferentes", "var(--s1)")}${kpi("Pontuação média", pct(avg), "última auditoria por unidade", bcol(avg))}</div>
+  ${kpi("Unidades auditadas", new Set(fa.map((a) => a.plant.toLowerCase())).size, "unidades diferentes", "var(--s1)")}${kpi("Pontuação média", pct(avg), "última auditoria concluída por unidade", bcol(avg))}${kpi("Preenchimento", pct(fillAvg), S.fUni ? "auditoria mais recente da unidade" : "média das auditorias mais recentes", "var(--topo)")}</div>
   ${charts}
   <div class="card"><div class="row"><button class="btn" data-rota="nova-auditoria">+ Nova auditoria</button><button class="btn sec" data-rota="minhas-auditorias">Minhas auditorias</button></div></div>
   <div class="card"><h3>Onde ficam os dados</h3><p class="sub" style="margin:0">Auditorias e fotos ficam salvas neste navegador, neste aparelho. Para levar para outro aparelho ou juntar auditorias de várias pessoas, use <b>Exportar dados</b> (backup e relatório em Excel).</p><p class="sub" style="margin:10px 0 0">Prefira sempre disponibilizar as evidências como um link externo a essa página. Dessa forma mantemos a informação arquivada com segurança.</p></div>`;
