@@ -1933,6 +1933,21 @@
         );
         return total ? answered / total : 0;
       };
+      // Temas totalmente em branco: possuem itens no checklist, mas nenhum foi respondido
+      const blankAreas = (a) => AREAS
+        .map((x) => {
+          const r = (a.items[x.id] && a.items[x.id].r) || [];
+          const respondidos = r.filter((q) => !!q.res).length;
+          return { id: x.id, nome: x.nome, total: r.length, respondidos };
+        })
+        .filter((x) => x.total > 0 && x.respondidos === 0);
+      // Etiquetas visuais dos temas ainda não iniciados
+      const blankAreaTags = (a) => {
+        const b = blankAreas(a);
+        return b.length
+          ? `<div class="row" style="gap:6px;flex-wrap:wrap">${b.map((x) => `<span style="display:inline-flex;align-items:center;padding:5px 9px;border-radius:999px;background:rgba(214,69,69,.10);border:1px solid rgba(214,69,69,.28);color:var(--bad);font-size:12px;font-weight:700">${esc(x.nome)}</span>`).join("")}</div>`
+          : `<span style="color:var(--good);font-size:13px;font-weight:700">Nenhum tema totalmente em branco</span>`;
+      };
       // HTML de uma linha de gráfico de barras
       const barRow = (n, v) =>
         `<div class="ar"><span title="${esc(n)}" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(n)}</span><div class="bar"><i style="width:${(v || 0) * 100}%;background:${bcol(v)}"></i></div><b>${pct(v)}</b></div>`;
@@ -2028,6 +2043,11 @@
   ${S.fReg || S.fUni ? `<button class="btn sec sm" data-act="clrF" style="align-self:flex-end">Limpar filtros</button>` : ""}</div></div>
   <div class="kpis">${kpi("Auditorias", fa.length, "no filtro atual", "var(--lateral)")}${kpi("Em andamento", fa.length - c.length, "ainda abertas", "var(--warn)")}${kpi("Concluídas", c.length, "finalizadas", "var(--good)")}
   ${kpi("Unidades auditadas", new Set(fa.map((a) => a.plant.toLowerCase())).size, "unidades diferentes", "var(--s1)")}${kpi("Pontuação média", pct(avg), "última auditoria concluída por unidade", bcol(avg))}${kpi("Preenchimento", pct(fillAvg), S.fUni ? "auditoria mais recente da unidade" : "média das auditorias mais recentes", "var(--topo)")}</div>
+  <div class="card"><h3>Temas ainda não iniciados</h3><p class="sub" style="margin:0 0 12px">Mostra os temas sem nenhuma resposta na auditoria mais recente de cada unidade, conforme os filtros selecionados.</p>
+  ${selectedAudits.length ? `<div style="display:grid;gap:12px">${selectedAudits.sort((x,y) => x.plant.localeCompare(y.plant)).map((a) => {
+    const b = blankAreas(a);
+    return `<div style="padding:10px 0;border-bottom:1px solid var(--line)"><div class="row" style="justify-content:space-between;align-items:center;margin-bottom:7px"><b>${esc(a.plant)}</b><span class="sub">${fmtD(a.date)} · ${stTxt(a)} · ${b.length} tema(s) em branco</span></div>${blankAreaTags(a)}</div>`;
+  }).join("")}</div>` : `<div class="empty">Não há auditorias para os filtros selecionados.</div>`}</div>
   ${charts}
   <div class="card"><div class="row"><button class="btn" data-rota="nova-auditoria">+ Nova auditoria</button><button class="btn sec" data-rota="minhas-auditorias">Minhas auditorias</button></div></div>
   <div class="card"><h3>Onde ficam os dados</h3><p class="sub" style="margin:0">Auditorias e fotos ficam salvas neste navegador, neste aparelho. Para levar para outro aparelho ou juntar auditorias de várias pessoas, use <b>Exportar dados</b> (backup e relatório em Excel).</p><p class="sub" style="margin:10px 0 0">Prefira sempre disponibilizar as evidências como um link externo a essa página. Dessa forma mantemos a informação arquivada com segurança.</p></div>`;
@@ -2274,6 +2294,9 @@
   <button class="btn sm" data-act="open" data-id="${a.id}" style="align-self:flex-end">Abrir auditoria</button><button class="btn sm sec" data-act="rep" data-id="${a.id}" style="align-self:flex-end">Relatório (.xlsx)</button></div>
   <p class="sub" style="margin:10px 0 0">${esc(a.plant)} · ${esc(regOf(a))} · auditor: ${esc(a.auditor)} · ${pill(a)}</p></div>
   <div class="kpis">${kpi("Pontuação geral", pct(t), sub, bcol(t))}${kpi("Itens respondidos", resp + "/" + tot, pct(tot ? resp / tot : null) + " do checklist", "var(--lateral)")}${kpi("Conformes", cnt.C, pct(aval > 0 ? cnt.C / aval : null) + " dos itens avaliados", "var(--good)")}${kpi("Não conformes", cnt.N, pct(aval > 0 ? cnt.N / aval : null) + " dos itens avaliados", "var(--bad)")}${kpi("Com evidência", evid, pct(resp ? evid / resp : null) + " dos respondidos", "var(--s1)")}${kpi("Fotos / links", nPhotos(a) + " / " + nLinks(a), "evidências anexadas", "var(--topo)")}</div>
+  <div class="card"><h3>Temas ainda não iniciados nesta auditoria</h3><p class="sub" style="margin:0 0 10px">Temas que possuem itens no checklist, mas ainda não receberam nenhuma resposta.</p>
+  <div class="row" style="align-items:center;justify-content:space-between;margin-bottom:8px"><b>${blankAreas(a).length} tema(s) em branco</b><span class="sub">${pct(fillRate(a))} do checklist preenchido</span></div>
+  ${blankAreaTags(a)}</div>
   <div class="cols">
   <div class="card"><h3>Pontuação geral</h3><div class="gauge" style="background:conic-gradient(${bcol(t)} ${(t || 0) * 100}%,var(--line) 0)"><div>${pct(t)}</div></div><p class="sub" style="text-align:center;margin:10px 0 0">${sub}</p></div>
   <div class="card"><h3>Distribuição das respostas</h3><div class="stack">${seg.map(([n, col, c]) => (c ? `<i title="${n}: ${c}" style="width:${(c / tot) * 100}%;background:${col}"></i>` : "")).join("")}</div>
