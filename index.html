@@ -1213,6 +1213,7 @@
           itens: [
             { id: "calendarios", r: "AGENDA" },
             { id: "exportar-dados", r: "EXPORTAR DADOS" },
+            { id: "admin-geral", r: "CORPORATIVO" },
           ],
         },
       ];
@@ -1352,6 +1353,17 @@
         const h = location.hash.slice(1);
         return h.startsWith("eq-") ? h.slice(3) : null;
       };
+      // Equipamentos de processo são selecionáveis por unidade; críticos são sempre incluídos.
+      const processEquipIds = () => Object.entries(EQUIP).filter(([, e]) => e.area === "equipamentos-processo").map(([id]) => id);
+      const criticalEquipIds = () => Object.entries(EQUIP).filter(([, e]) => e.area === "equipamentos-criticos").map(([id]) => id);
+      const selectedProcessIds = (a) => Array.isArray(a.selectedProcessEquipment) ? a.selectedProcessEquipment : processEquipIds();
+      const isAuditLocked = (a) => a && a.status === "concluida" && fillRate(a) >= 0.9;
+      const auditQuestions = (a) => AID.flatMap(id => (a.items[id]?.r || []).filter(q => !q.eq || (EQUIP[q.eq]?.area === "equipamentos-criticos") || selectedProcessIds(a).includes(q.eq)));
+      const hasJustification = (q) => String(q.obs || q.justification || "").trim().length > 0;
+      const evidenceRequired = (q) => /evidenciar|anexar|apresentar|comprovar|foto(s)?/i.test(String(q.q || ""));
+      const hasEvidence = (q) => (q.ph || []).length > 0 || (q.links || []).some(l => okUrl(l.url));
+      const auditIdentity = (a) => [String(a.region||"").trim().toLowerCase(),String(a.plant||"").trim().toLowerCase(),String(a.date||"")].join("|");
+
       // Nota de uma área: média dos itens respondidos (ignora N/A e sem resposta)
       function aScore(a, id) {
         const it = a.items[id].r.filter((x) => x.res && x.res !== "NA");
@@ -1758,67 +1770,90 @@
         await saveFile("Auditorias_resumo.xlsx", await wb.xlsx.writeBuffer());
       }
       // Baixa o backup completo (auditorias, fotos e plantas) em JSON
-      const backup = () =>
-        saveFile(
-          "backup_auditorias.json",
-          JSON.stringify({
-            v: 1,
-            audits: S.audits,
-            photos: Object.values(S.photos),
-            plants: S.plants,
-            cal: calRecs(),
-          }),
-        );
-      // Restaura um backup JSON, somando ao que já existe
+      // Exporta uma auditoria em JSON, incluindo as fotos referenciadas e links externos.
+      async function exportAuditJSON(a) {
+        if (!a) return;
+        const ids = [...new Set(AID.flatMap(k => (a.items[k]?.r || []).flatMap(q => q.ph || [])))];
+        const fotos = ids.map(id => S.photos[id]).filter(Boolean);
+        const payload = {
+          formato: "auditoria-manutencao",
+          versao: 2,
+          exportadoEm: new Date().toISOString(),
+          identificacao: { regional: a.region || "", unidade: a.plant || "", data: a.date || "" },
+          auditoria: (() => { const copy=structuredClone(a); delete copy.readOnlyGeneral; return copy; })(),
+          evidencias: { fotos, links: AID.flatMap(k => (a.items[k]?.r || []).flatMap(q => (q.links || []).map(l => ({ area:k, perguntaId:q.id, ...l })))) }
+        };
+        await saveFile(`AUDITORIA_${(a.region||"SEM_REGIONAL").replace(/[^a-z0-9]/gi,"_")}_${(a.plant||"UNIDADE").replace(/[^a-z0-9]/gi,"_")}_${a.date||"SEM_DATA"}.json`, JSON.stringify(payload, null, 2));
+      }
+      const backup = async () => {
+        const payload = { formato:"auditoria-manutencao-backup", versao:2, exportadoEm:new Date().toISOString(), audits:S.audits, photos:Object.values(S.photos), plants:S.plants, cal:calRecs() };
+        await saveFile("backup_auditorias.json", JSON.stringify(payload, null, 2));
+      };
+      function mergeIncomingAudit(local, incoming) {
+        const merged = structuredClone(local);
+        const incomingItems = incoming.items || {};
+        for (const areaId of AID) {
+          const localArea = merged.items[areaId] || {r:[],note:""};
+          const incomingArea = incomingItems[areaId] || {r:[],note:""};
+          const byId = new Map((localArea.r || []).map(q => [q.id,q]));
+          for (const q of incomingArea.r || []) {
+            const old = byId.get(q.id);
+            if (old) Object.assign(old, q);
+            else localArea.r.push(q);
+          }
+          if (incomingArea.note && incomingArea.note !== localArea.note) localArea.note = incomingArea.note;
+          merged.items[areaId] = localArea;
+        }
+        merged.selectedProcessEquipment = incoming.selectedProcessEquipment || merged.selectedProcessEquipment;
+        merged.region = incoming.region || merged.region;
+        merged.plant = incoming.plant || merged.plant;
+        merged.date = incoming.date || merged.date;
+        merged.status = incoming.status || merged.status;
+        merged.auditor = incoming.auditor || merged.auditor;
+        merged.updated = Math.max(Number(local.updated||0), Number(incoming.updated||0), Date.now());
+        merged.readOnlyGeneral = true;
+        merged.importHistory = [...(local.importHistory || []), { at:Date.now(), sourceUpdated:incoming.updated || null, action:"Atualização importada" }];
+        merged.history = [...(local.history || []), ...(incoming.history || [])];
+        return merged;
+      }
       async function restore(file) {
         try {
           const j = JSON.parse(await file.text());
-          if (!Array.isArray(j.audits))
-            throw new Error("Arquivo de backup inválido.");
-          let n = 0;
-          for (const p of j.photos || [])
-            if (
-              p &&
-              typeof p.id === "string" &&
-              /^data:image\/jpeg;base64,/.test(p.data || "")
-            ) {
-              S.photos[p.id] = p;
-              await put("photos", p);
-            }
-          for (const a of j.audits)
-            if (
-              a &&
-              a.id &&
-              a.items &&
-              AID.every((i) => a.items[i] && Array.isArray(a.items[i].r))
-            ) {
-              const k = S.audits.findIndex((x) => x.id === a.id);
-              k > -1 ? (S.audits[k] = a) : S.audits.push(a);
-              await put("audits", a);
-              n++;
-            }
-          for (const p of j.plants || [])
-            if (p && p.name && !S.plants.some((x) => x.id === p.id)) {
-              S.plants.push(p);
-              await put("plants", p);
-            }
-          for (const r of j.cal || []) {
-            if (!r || typeof r.id !== "string") continue;
-            if (
-              /^\d{4}-\d{2}-\d{2}$/.test(r.date || "") &&
-              r.title &&
-              !S.cal.events.some((x) => x.id === r.id)
-            ) {
-              const ev = { id: r.id, date: r.date, title: String(r.title) };
-              S.cal.events.push(ev);
-              await put("cal", ev);
+          const incoming = j.auditoria ? [j.auditoria] : Array.isArray(j.audits) ? j.audits : null;
+          if (!incoming) throw new Error("JSON inválido ou formato não reconhecido.");
+          const photoList = j.evidencias?.fotos || j.photos || [];
+          for (const p of photoList) if (p && typeof p.id === "string" && p.data) {
+            S.photos[p.id] = p; await put("photos", p);
+          }
+          let imported = 0, updated = 0, duplicated = 0;
+          for (const raw of incoming) {
+            if (!raw?.id || !raw.items || !AID.every(k => raw.items[k] && Array.isArray(raw.items[k].r))) continue;
+            const a = structuredClone(raw);
+            a.region = a.region || j.identificacao?.regional || "";
+            a.plant = a.plant || j.identificacao?.unidade || "";
+            a.date = a.date || j.identificacao?.data || "";
+            const idx = S.audits.findIndex(x => x.id === a.id);
+            if (idx >= 0) {
+              duplicated++;
+              if (!confirm(`A auditoria ${a.plant} · ${fmtD(a.date)} já foi importada. Deseja verificar e incorporar apenas as informações mais recentes?`)) continue;
+              const local = S.audits[idx];
+              if (Number(a.updated||0) > Number(local.updated||0)) {
+                const merged = mergeIncomingAudit(local, a);
+                S.audits[idx] = merged; await put("audits", merged); updated++;
+              }
+            } else {
+              const sameUnitDate = S.audits.find(x => auditIdentity(x) === auditIdentity(a));
+              if (sameUnitDate && !confirm(`Já existe uma auditoria para ${a.plant} em ${fmtD(a.date)} com outro identificador. Deseja importar mesmo assim?`)) { duplicated++; continue; }
+              a.readOnlyGeneral = true;
+              a.importHistory = [...(a.importHistory || []), { at:Date.now(), action:"Importação inicial" }];
+              S.audits.push(a); await put("audits", a); imported++;
             }
           }
-          toast(n + " auditorias restauradas.");
-          render();
-        } catch (e) {
-          toast("Erro: " + e.message, true);
-        }
+          for (const p of j.plants || []) if (p?.name && !S.plants.some(x => x.id === p.id)) { S.plants.push(p); await put("plants",p); }
+          for (const r of j.cal || []) if (r?.id && r.date && r.title && !S.cal.events.some(x => x.id === r.id)) { const ev={id:r.id,date:r.date,title:String(r.title)}; S.cal.events.push(ev); await put("cal",ev); }
+          const msg = `${imported} nova(s), ${updated} atualizada(s), ${duplicated} duplicada(s)/sem alteração.`;
+          toast(msg); render();
+        } catch (e) { toast("Erro na importação: " + e.message, true); }
       }
       // Importa plantas de uma planilha (função disponível, sem botão na tela)
       async function importPlants(file) {
@@ -1886,7 +1921,7 @@
       // Linha de tabela de uma auditoria, com botões Abrir, Relatório e Excluir
       function arow(a) {
         return `<tr><td>${esc(a.plant)}</td><td>${fmtD(a.date)}</td><td>${esc(a.auditor)}</td><td>${pill(a)}</td><td><b style="color:${bcol(tScore(a))}">${pct(tScore(a))}</b></td>
- <td><div class="row"><button class="btn sm" data-act="open" data-id="${a.id}">Abrir</button><button class="btn sm sec" data-act="rep" data-id="${a.id}">Relatório</button><button class="btn sm danger" data-act="delA" data-id="${a.id}" data-label="Excluir">Excluir</button></div></td></tr>`;
+ <td><div class="row"><button class="btn sm" data-act="open" data-id="${a.id}">Abrir</button><button class="btn sm sec" data-act="jsonAudit" data-id="${a.id}">Exportar JSON</button><button class="btn sm danger" data-act="delA" data-id="${a.id}" data-label="Excluir">Excluir</button></div></td></tr>`;
       }
       // Regional de uma auditoria ('Sem regional' nas antigas)
       const regOf = (a) => a.region || "Sem regional";
@@ -1926,11 +1961,9 @@
       };
       // Percentual de itens preenchidos na auditoria (inclui respostas N/A)
       const fillRate = (a) => {
-        const total = AID.reduce((n, id) => n + a.items[id].r.length, 0);
-        const answered = AID.reduce(
-          (n, id) => n + a.items[id].r.filter((q) => !!q.res).length,
-          0,
-        );
+        const qs = auditQuestions(a);
+        const total = qs.length;
+        const answered = qs.filter(q => q.res && (q.res !== "NA" || hasJustification(q))).length;
         return total ? answered / total : 0;
       };
       // Temas totalmente em branco: possuem itens no checklist, mas nenhum foi respondido
@@ -2043,14 +2076,13 @@
   ${S.fReg || S.fUni ? `<button class="btn sec sm" data-act="clrF" style="align-self:flex-end">Limpar filtros</button>` : ""}</div></div>
   <div class="kpis">${kpi("Auditorias", fa.length, "no filtro atual", "var(--lateral)")}${kpi("Em andamento", fa.length - c.length, "ainda abertas", "var(--warn)")}${kpi("Concluídas", c.length, "finalizadas", "var(--good)")}
   ${kpi("Unidades auditadas", new Set(fa.map((a) => a.plant.toLowerCase())).size, "unidades diferentes", "var(--s1)")}${kpi("Pontuação média", pct(avg), "última auditoria concluída por unidade", bcol(avg))}${kpi("Preenchimento", pct(fillAvg), S.fUni ? "auditoria mais recente da unidade" : "média das auditorias mais recentes", "var(--topo)")}</div>
-  <div class="card"><h3>Temas ainda não iniciados</h3><p class="sub" style="margin:0 0 12px">Mostra os temas sem nenhuma resposta na auditoria mais recente de cada unidade, conforme os filtros selecionados.</p>
-  ${selectedAudits.length ? `<div style="display:grid;gap:12px">${selectedAudits.sort((x,y) => x.plant.localeCompare(y.plant)).map((a) => {
-    const b = blankAreas(a);
-    return `<div style="padding:10px 0;border-bottom:1px solid var(--line)"><div class="row" style="justify-content:space-between;align-items:center;margin-bottom:7px"><b>${esc(a.plant)}</b><span class="sub">${fmtD(a.date)} · ${stTxt(a)} · ${b.length} tema(s) em branco</span></div>${blankAreaTags(a)}</div>`;
-  }).join("")}</div>` : `<div class="empty">Não há auditorias para os filtros selecionados.</div>`}</div>
+  ${(() => { const unitsCount=units.length, limit=unitsCount>10?8:5, ongoing=fa.filter(a=>a.status!=="concluida").sort((x,y)=>(x.updated||x.created||0)-(y.updated||y.created||0)||fillRate(x)-fillRate(y)||String(x.date).localeCompare(String(y.date))); const shown=ongoing.slice(0,limit); return `<div class="card"><div class="row" style="justify-content:space-between"><h3>Auditorias em andamento</h3><button class="btn sm sec" data-rota="minhas-auditorias">Ver todas</button></div>${shown.length?shown.map(a=>`<div class="row" style="justify-content:space-between;padding:7px 0;border-bottom:1px solid var(--line)"><span><b>${esc(a.plant)}</b><span class="sub"> · ${fmtD(a.date)} · ${Math.round(fillRate(a)*100)}% preenchido</span></span><button class="btn sm" data-act="open" data-id="${a.id}">Abrir</button></div>`).join(""):'<p class="sub" style="margin:0">Nenhuma auditoria em andamento.</p>'}</div>`; })()}
+  ${(() => { const now=Date.now(), stale=fa.filter(a=>a.status!=="concluida").map(a=>({a,days:Math.floor((now-(a.updated||a.created||now))/86400000)})).filter(x=>x.days>=7).sort((x,y)=>y.days-x.days); return stale.length ? `<div class="card"><h3>Auditorias sem atualização</h3>${stale.map(({a,days})=>`<div class="row" style="justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--line)"><span>${esc(a.plant)} · ${days} dias sem atualização</span><span class="pill" style="background:${days>=15?'var(--bad)':'var(--warn)'}">${days>=15?'Atenção crítica':'Atenção'}</span><button class="btn sm" data-act="open" data-id="${a.id}">Abrir</button></div>`).join("")}</div>` : ""; })()}
+  <div class="card"><h3>Temas ainda não iniciados</h3><p class="sub" style="margin:0 0 10px">Unidades com temas sem nenhuma resposta na auditoria mais recente.</p>
+  ${selectedAudits.map(a=>({a,n:blankAreas(a).length})).filter(x=>x.n>0).sort((x,y)=>y.n-x.n).length ? `<div style="display:grid;gap:9px">${selectedAudits.map(a=>({a,n:blankAreas(a).length})).filter(x=>x.n>0).sort((x,y)=>y.n-x.n).map(({a,n})=>`<div style="display:grid;grid-template-columns:minmax(120px,1fr) minmax(100px,2fr) 32px;gap:9px;align-items:center;font-size:12px"><span>${esc(a.plant)}</span><div style="height:10px;background:var(--line);border-radius:6px;overflow:hidden"><div style="height:100%;width:${Math.min(100,n/Math.max(1,AREAS.length)*100)}%;background:linear-gradient(90deg,#e8a317,#d64545)"></div></div><b style="text-align:right">${n}</b></div>`).join("")}</div>` : `<div class="empty" style="padding:16px">Nenhuma unidade com temas em branco.</div>`}</div>
   ${charts}
   <div class="card"><div class="row"><button class="btn" data-rota="nova-auditoria">+ Nova auditoria</button><button class="btn sec" data-rota="minhas-auditorias">Minhas auditorias</button></div></div>
-  <div class="card"><h3>Onde ficam os dados</h3><p class="sub" style="margin:0">Auditorias e fotos ficam salvas neste navegador, neste aparelho. Para levar para outro aparelho ou juntar auditorias de várias pessoas, use <b>Exportar dados</b> (backup e relatório em Excel).</p><p class="sub" style="margin:10px 0 0">Prefira sempre disponibilizar as evidências como um link externo a essa página. Dessa forma mantemos a informação arquivada com segurança.</p></div>`;
+  <div class="card"><h3>Onde ficam os dados</h3><p class="sub" style="margin:0">Auditorias e fotos ficam salvas neste navegador, neste aparelho. Para levar para outro aparelho ou juntar auditorias de várias pessoas, use <b>Transferência de dados</b> para exportar ou importar arquivos JSON.</p><p class="sub" style="margin:10px 0 0">Prefira sempre disponibilizar as evidências como um link externo a essa página. Dessa forma mantemos a informação arquivada com segurança.</p></div>`;
       }
       // Referência de filiais (planilha Filiais.xlsx): [REGIÃO (coluna F), FILIAL UPSIM (coluna B), UF]
       const FILIAIS = [
@@ -2093,12 +2125,18 @@
         const n = S.nova,
           plantas = FILIAIS.filter((f) => f[0] === n.reg).map((f) => f[1]).sort((a, b) => a.localeCompare(b));
         const opt = (list, v) => list.map((x) => `<option ${x === v ? "selected" : ""}>${esc(x)}</option>`).join("");
-        return `<h2>NOVA AUDITORIA</h2><p class="sub">Escolha a regional e a planta, e informe quem está auditando. As áreas ficam em AUDITAR, no menu.</p>
+        const existing = S.audits.filter(a => String(a.plant).toLowerCase() === String(n.plant).toLowerCase()).sort((a,b)=>(b.updated||0)-(a.updated||0))[0];
+        const canStart = !existing || fillRate(existing) >= 0.9;
+        const proc = processEquipIds().map(id => `<label class="chip" style="display:inline-flex;gap:6px;align-items:center"><input type="checkbox" name="processEq" value="${id}" ${(n.selectedProcessEquipment || []).includes(id) ? "checked" : ""}>${esc(EQUIP[id].nome)}</label>`).join("");
+        return `<h2>NOVA AUDITORIA</h2><p class="sub">Escolha a regional e a planta, informe o auditor e selecione os Equipamentos de Processo existentes na unidade.</p>
+  ${existing && !canStart ? `<div class="card" style="border-left:4px solid var(--warn)"><b>Nova auditoria bloqueada.</b><p>A auditoria anterior desta unidade precisa alcançar 90% de preenchimento. Percentual atual: ${Math.round(fillRate(existing)*100)}%.</p></div>` : ""}
   <div class="card"><div class="form"><label class="f">Regional<select id="fReg"><option value="">Selecione a regional</option>${opt(REGIOES, n.reg)}</select></label>
-  <label class="f">Planta<select id="fPlant" ${n.reg ? "" : "disabled"}><option value="">${n.reg ? "Selecione a planta" : "Selecione a regional primeiro"}</option>${opt(plantas, n.plant)}</select></label>
+  <label class="f">Unidade<select id="fPlant" ${n.reg ? "" : "disabled"}><option value="">${n.reg ? "Selecione a unidade" : "Selecione a regional primeiro"}</option>${opt(plantas, n.plant)}</select></label>
   <label class="f">Auditor<input type="text" id="fAud" placeholder="Seu nome" value="${esc(n.aud)}"></label>
   <label class="f">Data<input type="date" id="fDate" value="${n.date}"></label></div>
-  <div class="row" style="margin-top:14px"><button class="btn" data-act="start">Iniciar auditoria</button></div></div>`;
+  <h3 style="margin-top:18px">Equipamentos de Processo existentes na unidade</h3><div class="chips">${proc}</div>
+  <p class="sub">Equipamentos Críticos são incluídos automaticamente em todas as auditorias.</p>
+  <div class="row" style="margin-top:14px"><button class="btn" data-act="start" ${canStart ? "" : "disabled"}>Iniciar auditoria</button></div></div>`;
       }
       // Último nome de auditor usado (guardado no navegador)
       const lastAud = () => {
@@ -2148,7 +2186,7 @@
          `<button style="--c:${v[2]}" data-act="res" data-i="${i}" data-v="${k}" aria-pressed="${q.res === k}">${v[0]}</button>`,
      )
      .join("")}</div>
-   <textarea data-f="obs" data-i="${i}" placeholder="Observações, evidências, ação necessária…">${esc(q.obs)}</textarea>
+   <textarea data-f="obs" data-i="${i}" placeholder="Justificativa (quando necessário), observações ou ação necessária…">${esc(q.obs)}</textarea>
    <div class="ph">${q.ph.map((p) => (S.photos[p] ? `<img src="${S.photos[p].data}" alt="Foto ${i + 1}" data-act="lb" data-id="${p}">` : "")).join("")}<label class="addph">+ Foto<input type="file" accept="image/*" multiple hidden data-act="photo" data-i="${i}"></label></div>
    <p class="sub" style="margin:8px 0 0;font-size:11.5px">Dica: arraste imagens para este item, ou clique nele e cole (Ctrl+V).</p>
    <div class="lks">${(q.links || [])
@@ -2182,8 +2220,8 @@
   <p class="sub" style="text-align:center;margin:10px 0 0">${resp} de ${tot} itens respondidos · ${nPhotos(a)} fotos · ${nLinks(a)} links</p></div>
   <div class="card"><h3>Pontuação por área</h3>${AREAS.map((x) => `<div class="ar"><span>${x.nome}</span><div class="bar"><i style="width:${(aScore(a, x.id) || 0) * 100}%;background:${bcol(aScore(a, x.id))}"></i></div><b>${pct(aScore(a, x.id))}</b></div>`).join("")}</div></div>
   <div class="card"><h3>Pontos de atenção (não conformes)</h3>${aten.length ? `<div class="tw"><table><thead><tr><th>Área</th><th>Item</th><th>Observação</th></tr></thead><tbody>${aten.map(([n, q]) => `<tr><td>${n}</td><td style="white-space:normal">${esc(q.q)}</td><td style="white-space:normal">${esc(q.obs)}</td></tr>`).join("")}</tbody></table></div>` : '<p class="sub" style="margin:0">Nenhum item não conforme.</p>'}</div>
-  <div class="card"><div class="row">${a.status === "concluida" ? `<button class="btn sec" data-act="reopen">Reabrir auditoria</button>` : `<button class="btn" data-act="finish">Concluir auditoria</button>`}<button class="btn sec" data-act="rep" data-id="${a.id}">Baixar relatório (.xlsx)</button></div>
-  ${resp < tot && a.status !== "concluida" ? `<p class="sub" style="margin:10px 0 0">Ainda há ${tot - resp} itens sem resposta. Você pode concluir assim mesmo; a pontuação considera só os respondidos.</p>` : ""}</div>`;
+  <div class="card"><div class="row">${a.status === "concluida" ? `<button class="btn sec" data-act="reopen">Reabrir auditoria</button>` : `<button class="btn" data-act="finish">Concluir auditoria</button>`}<button class="btn sec" data-act="jsonAudit" data-id="${a.id}">Exportar JSON (.json)</button></div>
+  ${resp < tot && a.status !== "concluida" ? `<p class="sub" style="margin:10px 0 0">Ainda há ${tot - resp} itens sem resposta. Perguntas sem resposta exigem justificativa; N/A também exige justificativa.</p>` : ""}</div>`;
       }
       // Lista de UFs (usada no campo UF das unidades)
       const UFS = ["AC", "AL", "AP", "AM", "BA", "CE", "DF", "ES", "GO", "MA", "MT", "MS", "MG", "PA", "PB", "PR", "PE", "PI", "RJ", "RN", "RS", "RO", "RR", "SC", "SP", "SE", "TO"];
@@ -2250,6 +2288,7 @@
         return `<h2>Unidade</h2><p class="sub">Histórico e fotos por planta</p><div class="card"><label class="f" style="max-width:360px">Planta<select id="selU">${pl.map((p) => `<option ${p === S.unit ? "selected" : ""}>${esc(p)}</option>`).join("")}</select></label></div>
   <div class="cols"><div class="card"><h3>Última auditoria · ${fmtD(l.date)}</h3>${AREAS.map((x) => `<div class="ar"><span>${x.nome}</span><div class="bar"><i style="width:${(aScore(l, x.id) || 0) * 100}%;background:${bcol(aScore(l, x.id))}"></i></div><b>${pct(aScore(l, x.id))}</b></div>`).join("")}<p class="sub" style="margin:10px 0 0">Pontuação geral: <b style="color:${bcol(tScore(l))}">${pct(tScore(l))}</b></p></div>
   <div class="card"><h3>Histórico</h3><div class="tw"><table><thead><tr><th>Data</th><th>Auditor</th><th>Status</th><th>Pontuação</th><th></th></tr></thead><tbody>${H.map((a) => `<tr><td>${fmtD(a.date)}</td><td>${esc(a.auditor)}</td><td>${pill(a)}</td><td><b style="color:${bcol(tScore(a))}">${pct(tScore(a))}</b></td><td><button class="btn sm" data-act="open" data-id="${a.id}">Abrir</button></td></tr>`).join("")}</tbody></table></div></div></div>
+  ${l.status === "andamento" && !l.readOnlyGeneral ? `<div class="card"><h3>Equipamentos de Processo considerados na auditoria</h3><p class="sub">É possível ajustar a seleção enquanto a auditoria estiver em andamento. Toda alteração exige justificativa e fica registrada no histórico.</p><div class="chips">${processEquipIds().map(id=>`<label class="chip" style="display:inline-flex;gap:6px;align-items:center"><input type="checkbox" name="editProcessEq" value="${id}" ${selectedProcessIds(l).includes(id)?"checked":""}>${esc(EQUIP[id].nome)}</label>`).join("")}</div><label class="f">Justificativa da alteração<textarea id="eqChangeReason" placeholder="Explique por que os equipamentos foram incluídos ou retirados."></textarea></label><div class="row" style="margin-top:10px"><button class="btn" data-act="saveEqSelection" data-id="${l.id}">Salvar nova seleção</button></div></div>` : ""}
   <div class="card"><h3>Fotos e links de imagem da última auditoria (${gal.length + lnk.length})</h3><p class="sub">${gal.length} ${gal.length === 1 ? "foto anexada" : "fotos anexadas"} e ${lnk.length} ${lnk.length === 1 ? "link de imagem" : "links de imagem"}${lnk.length ? " (imagens guardadas fora desta página)" : ""}.</p>${gal.length ? `<div class="gal">${gal.map(([p, c]) => `<figure><img src="${S.photos[p].data}" alt="${esc(c)}" data-act="lb" data-id="${p}"><figcaption title="${esc(c)}">${esc(c)}</figcaption></figure>`).join("")}</div>` : lnk.length ? "" : '<p class="sub" style="margin:0">Sem fotos nem links de imagem nesta auditoria.</p>'}${linksHtml}</div>`;
       }
       // Página Dashboard: indicadores de uma auditoria (escolhida no seletor) e comparação com a anterior da mesma planta
@@ -2289,9 +2328,12 @@
         const eqRows = Object.entries(EQUIP)
           .map(([id, e]) => [e.nome, sc(a.items[e.area].r.filter((q) => q.eq === id))])
           .filter(([, v]) => v != null);
+        const daysSinceUpdate = Math.floor((Date.now()-(a.updated||a.created||Date.now()))/86400000);
+        const staleBanner = a.status !== "concluida" && daysSinceUpdate >= 7 ? `<div class="card" style="border-left:4px solid ${daysSinceUpdate>=15?'var(--bad)':'var(--warn)'}"><b>${daysSinceUpdate>=15?'Atenção: auditoria sem atualização há 15 dias ou mais.':'Atenção: auditoria sem atualização há 7 dias ou mais.'}</b><p class="sub" style="margin:4px 0 0">Última atualização há ${daysSinceUpdate} dias. O alerta não bloqueia a auditoria.</p></div>` : "";
         return `<h2>Dashboard</h2><p class="sub">Indicadores de uma auditoria, com comparação com a anterior da mesma planta.</p>
+  ${staleBanner}
   <div class="card"><div class="row"><label class="f" style="min-width:320px;flex:1;max-width:560px">Auditoria<select id="dSel">${lista.map((x) => `<option value="${x.id}" ${x.id === a.id ? "selected" : ""}>${esc(x.plant)} · ${fmtD(x.date)} · ${stTxt(x)}</option>`).join("")}</select></label>
-  <button class="btn sm" data-act="open" data-id="${a.id}" style="align-self:flex-end">Abrir auditoria</button><button class="btn sm sec" data-act="rep" data-id="${a.id}" style="align-self:flex-end">Relatório (.xlsx)</button></div>
+  <button class="btn sm" data-act="open" data-id="${a.id}" style="align-self:flex-end">Abrir auditoria</button><button class="btn sm sec" data-act="jsonAudit" data-id="${a.id}" style="align-self:flex-end">Exportar JSON</button></div>
   <p class="sub" style="margin:10px 0 0">${esc(a.plant)} · ${esc(regOf(a))} · auditor: ${esc(a.auditor)} · ${pill(a)}</p></div>
   <div class="kpis">${kpi("Pontuação geral", pct(t), sub, bcol(t))}${kpi("Itens respondidos", resp + "/" + tot, pct(tot ? resp / tot : null) + " do checklist", "var(--lateral)")}${kpi("Conformes", cnt.C, pct(aval > 0 ? cnt.C / aval : null) + " dos itens avaliados", "var(--good)")}${kpi("Não conformes", cnt.N, pct(aval > 0 ? cnt.N / aval : null) + " dos itens avaliados", "var(--bad)")}${kpi("Com evidência", evid, pct(resp ? evid / resp : null) + " dos respondidos", "var(--s1)")}${kpi("Fotos / links", nPhotos(a) + " / " + nLinks(a), "evidências anexadas", "var(--topo)")}</div>
   <div class="card"><h3>Temas ainda não iniciados nesta auditoria</h3><p class="sub" style="margin:0 0 10px">Temas que possuem itens no checklist, mas ainda não receberam nenhuma resposta.</p>
@@ -2315,11 +2357,36 @@
   <div class="card"><h3>Pontos de atenção (não conformes) · ${aten.length}</h3>${aten.length ? `<div class="tw"><table><thead><tr><th>Área</th><th>Item</th><th>Observação</th></tr></thead><tbody>${aten.slice(0, 10).map(([x, q]) => `<tr><td>${x.nome}${q.eq && EQUIP[q.eq] ? " · " + EQUIP[q.eq].nome : ""}</td><td style="white-space:normal">${esc(q.q)}</td><td style="white-space:normal">${esc(q.obs)}</td></tr>`).join("")}</tbody></table></div>${aten.length > 10 ? `<p class="sub" style="margin:8px 0 0">e mais ${aten.length - 10} itens. Veja todos no Resumo da auditoria.</p>` : ""}` : '<p class="sub" style="margin:0">Nenhum item não conforme.</p>'}</div>`;
       }
       // Página Exportar dados: relatórios e backup
+      function adminGeral() {
+        const byUnit = {};
+        S.audits.forEach(a => { const k = a.plant || "Unidade não identificada"; (byUnit[k] ||= []).push(a); });
+        const rows = Object.entries(byUnit).sort((a,b)=>a[0].localeCompare(b[0])).map(([unit,list]) => {
+          const latest = [...list].sort((a,b)=>(b.updated||0)-(a.updated||0))[0];
+          return `<tr><td>${esc(unit)}</td><td>${esc(latest.region||"—")}</td><td>${list.length}</td><td>${fmtD(latest.date)}</td><td>${Math.round(fillRate(latest)*100)}%</td><td>${stTxt(latest)}</td><td><button class="btn sm" data-act="open" data-id="${latest.id}">Consultar</button></td></tr>`;
+        }).join("");
+        const latestByUnit = Object.values(byUnit).map(list=>[...list].sort((a,b)=>(b.updated||0)-(a.updated||0))[0]);
+        const unitRank = [...latestByUnit].sort((a,b)=>(tScore(b) ?? -1)-(tScore(a) ?? -1));
+        const byRegion = {};
+        latestByUnit.forEach(a=>(byRegion[a.region||"Sem regional"] ||= []).push(tScore(a) ?? 0));
+        const regionRank = Object.entries(byRegion).map(([name,vals])=>({name,avg:vals.reduce((x,y)=>x+y,0)/vals.length,count:vals.length})).sort((a,b)=>b.avg-a.avg);
+        const registered = [...new Map(FILIAIS.map(([region,name])=>[name,{region,name}])).values()];
+        const missing = registered.filter(x=>!byUnit[x.name]);
+        const complete = S.audits.filter(a=>a.status==="concluida").length;
+        const received = S.audits.length;
+        return `<h2>Corporativo</h2><p class="sub">Visão consolidada das auditorias importadas e registradas neste computador. Consulta sem edição.</p>
+          <div class="kpis">${kpi("UNIDADES COM AUDITORIA",Object.keys(byUnit).length,"")}${kpi("AUDITORIAS RECEBIDAS",received,"")}${kpi("AUDITORIAS CONCLUÍDAS",complete,"")}${kpi("EM ANDAMENTO",received-complete,"")}</div>
+          <div class="card"><h3>Unidades e auditorias mais recentes</h3><div class="tw"><table><thead><tr><th>Unidade</th><th>Regional</th><th>Auditorias</th><th>Data</th><th>Preenchimento</th><th>Situação</th><th></th></tr></thead><tbody>${rows || '<tr><td colspan="7">Nenhuma auditoria importada.</td></tr>'}</tbody></table></div>
+          <div class="cols" style="margin-top:14px"><div class="card"><h3>Comparativo por unidade</h3>${unitRank.length?unitRank.map((a,i)=>`<div class="ar"><span>${i+1}. ${esc(a.plant)}</span><div class="bar"><i style="width:${(tScore(a)||0)*100}%;background:${bcol(tScore(a))}"></i></div><b>${pct(tScore(a))}</b></div>`).join(""):'<p class="sub">Sem dados.</p>'}</div><div class="card"><h3>Comparativo por regional</h3>${regionRank.length?regionRank.map((r,i)=>`<div class="ar"><span>${i+1}. ${esc(r.name)}</span><div class="bar"><i style="width:${r.avg*100}%;background:${bcol(r.avg)}"></i></div><b>${Math.round(r.avg*100)}%</b></div>`).join(""):'<p class="sub">Sem dados.</p>'}</div></div>
+          <div class="card"><h3>Unidades sem auditoria recebida</h3>${missing.length?missing.map(x=>`<span class="chip">${esc(x.name)} · ${esc(x.region)}</span>`).join(" "):'<p class="sub">Todas as unidades cadastradas possuem auditoria recebida.</p>'}</div>
+          <p class="sub" style="margin-top:10px">Use “Transferência de dados” para importar os arquivos JSON enviados pelas unidades.</p><button class="btn" data-rota="exportar-dados">Importar / exportar JSON</button></div>`;
+      }
       function exp() {
-        return `<h2>Exportar dados</h2><p class="sub">Relatórios em Excel e backup dos dados deste navegador</p>
-  <div class="card"><h3>Relatórios</h3><div class="row"><button class="btn" data-act="sum" ${S.audits.length ? "" : "disabled"}>Resumo de todas as auditorias (.xlsx)</button></div><p class="sub" style="margin:10px 0 0">O relatório completo de cada auditoria (itens, observações e fotos) é baixado em “Minhas auditorias” ou no “Resumo da auditoria”.</p></div>
-  <div class="card"><h3>Backup</h3><p class="sub">Guarda auditorias e fotos em um arquivo. Use para trocar de aparelho ou juntar auditorias de várias pessoas (restaurar soma ao que já existe).</p>
-  <div class="row"><button class="btn" data-act="bak" ${S.audits.length ? "" : "disabled"}>Baixar backup (.json)</button><label class="btn sec" style="cursor:pointer">Restaurar backup<input type="file" accept=".json" hidden data-act="rest"></label></div></div>`;
+        return `<h2>Transferência de dados</h2><p class="sub">Exporte auditorias em JSON ou importe arquivos recebidos das unidades.</p>
+  <div class="card"><h3>Exportar auditorias</h3><p>O arquivo JSON preserva respostas, justificativas, configuração dos equipamentos, indicadores, histórico, fotos anexadas e links externos das evidências.</p>
+  <div class="row">${S.audits.map(a=>`<button class="btn sm" data-act="jsonAudit" data-id="${a.id}">${esc(a.plant)} · ${fmtD(a.date)} (.json)</button>`).join("") || '<span class="sub">Nenhuma auditoria disponível para exportação.</span>'}</div>
+  <div class="row" style="margin-top:12px"><button class="btn sec" data-act="bak" ${S.audits.length ? "" : "disabled"}>Exportar todas as auditorias (.json)</button></div></div>
+  <div class="card"><h3>Importar auditoria recebida</h3><p>O sistema identifica automaticamente regional, unidade e data. Se o identificador já existir, avisa sobre a duplicidade e incorpora somente informações recebidas mais recentemente.</p>
+  <label class="btn sec" style="cursor:pointer">Selecionar arquivo JSON<input type="file" accept=".json,application/json" hidden data-act="rest"></label></div>`;
       }
 
       /* ===== Ajuda (abas: Auditoria, Temas, Como usar) ===== */
@@ -2632,7 +2699,7 @@
       <p style="margin:0 0 8px"><b>2.</b> Localize a auditoria desejada e clique em <b>Abrir</b>.</p>
       <p style="margin:0 0 8px"><b>3.</b> No menu da auditoria, acesse <b>Resumo da auditoria</b>.</p>
       <p style="margin:0 0 8px"><b>4.</b> Na parte inferior do resumo, clique em <b>Concluir auditoria</b>.</p>
-      <p style="margin:0">A auditoria passa a ser contabilizada como <b>Concluída</b>. Se necessário, é possível reabri-la pelo botão <b>Reabrir auditoria</b>. A conclusão pode ser feita mesmo que existam itens sem resposta.</p>
+      <p style="margin:0">A auditoria passa a ser contabilizada como <b>Concluída</b>. Se necessário, é possível reabri-la pelo botão <b>Reabrir auditoria</b>. A conclusão pode ser feita quando todas as perguntas sem resposta tiverem justificativa.</p>
     </div>
     <div class="card"><h3>Acesso aos checklists</h3><p class="sub">Acesse diretamente as abas e os checklists dos equipamentos.</p><button class="btn" data-rota="auditar">ACESSAR CHECKLIST</button></div>`,
         "ajuda-2": () => `<h2>Ajuda · Temas</h2><p class="sub">Clique em um tema para ver como ele é auditado.</p><div class="temas-grade">${TEMAS.map(
@@ -2740,6 +2807,14 @@
           location.replace("#tom");
           return;
         }
+        if (h.startsWith("eq-") && S.cur) {
+          const eqId = h.slice(3), current = cur();
+          if (current && EQUIP[eqId]?.area === "equipamentos-processo" && !selectedProcessIds(current).includes(eqId)) {
+            toast("Este equipamento não foi selecionado para esta auditoria.", true);
+            location.hash = "equipamentos-processo";
+            return;
+          }
+        }
         if (h.startsWith("auditoria-")) {
           const id = h.slice(10);
           if (S.audits.some((a) => a.id === id)) {
@@ -2806,6 +2881,7 @@
           unidade: uni,
           "exportar-dados": exp,
           dashboard: dashboard,
+          "admin-geral": adminGeral,
         };
         cv.innerHTML = h.startsWith("eq-")
           ? a ? eqPagina(h.slice(3)) : checklistSemAuditoria(areaOf(h), h.slice(3))
@@ -2844,6 +2920,8 @@
           id = b.dataset.id,
           i = +b.dataset.i,
           h = areaOf(location.hash.slice(1));
+        const editActions = ["res","addl","rml","addq","rmq","start","reopen","finish","addP"];
+        if (a && (a.readOnlyGeneral || isAuditLocked(a)) && editActions.includes(act)) { toast("Esta auditoria está bloqueada para edição.", true); return; }
         if (act === "res") {  // Marca o resultado do item (Conforme, Parcial, Não conforme, N/A)
           const q = a.items[h].r[i];
           q.res = q.res === b.dataset.v ? "" : b.dataset.v;
@@ -2915,6 +2993,9 @@
           try {
             localStorage.setItem("aud-nome", au);
           } catch (x) {}
+          const previous = S.audits.filter(x => String(x.plant).toLowerCase() === p.toLowerCase()).sort((x,y)=>(y.updated||0)-(x.updated||0))[0];
+          if (previous && fillRate(previous) < 0.9) { toast("A unidade só poderá iniciar nova auditoria quando a anterior atingir 90% de preenchimento.", true); return; }
+          const selectedProcessEquipment = [...document.querySelectorAll('input[name="processEq"]:checked')].map(x => x.value);
           const items = {};
           AREAS.forEach(
             (x) =>
@@ -2937,11 +3018,13 @@
             auditor: au,
             date: d,
             status: "andamento",
+            selectedProcessEquipment,
+            history: [{ at: Date.now(), action: "Auditoria criada", auditor: au }],
             items,
             created: Date.now(),
             updated: Date.now(),
           };
-          Object.keys(EQUIP).forEach((e) => ensureEq(n, e)); // cria o checklist de cada equipamento
+          [...selectedProcessEquipment, ...criticalEquipIds()].forEach((e) => ensureEq(n, e)); // selecionados de processo + todos os críticos
           S.audits.push(n);
           await put("audits", n);
           if (uf) await setUF(p, uf);
@@ -2953,11 +3036,24 @@
             );
           location.hash = "auditoria-" + n.id;
         } else if (act === "open") location.hash = "auditoria-" + id;  // Abre uma auditoria existente
-        else if (act === "rep") {  // Baixa o relatório Excel
-          const x = S.audits.find((z) => z.id === id);
-          if (x)
-            reportXlsx(x).catch((er) => toast("Erro: " + er.message, true));
-        } else if (act === "delA")  // Exclui a auditoria e suas fotos (pede confirmação)
+        else if (act === "saveEqSelection") {
+          const target = S.audits.find(x => x.id === id);
+          if (!target || target.status !== "andamento" || target.readOnlyGeneral) { toast("A seleção só pode ser alterada em auditorias em andamento.", true); return; }
+          const next = [...document.querySelectorAll('input[name="editProcessEq"]:checked')].map(x=>x.value).sort();
+          const prev = [...selectedProcessIds(target)].sort();
+          const added = next.filter(x=>!prev.includes(x)), removed = prev.filter(x=>!next.includes(x));
+          if (!added.length && !removed.length) { toast("Nenhuma alteração na seleção."); return; }
+          const reason = $("eqChangeReason")?.value.trim();
+          if (!reason) { toast("Informe a justificativa da alteração.", true); return; }
+          if (!confirm("Confirma a alteração dos Equipamentos de Processo considerados nesta auditoria?")) return;
+          target.selectedProcessEquipment = next;
+          added.forEach(eq=>ensureEq(target,eq));
+          target.history = [...(target.history||[]), { at:Date.now(), action:"Alteração dos Equipamentos de Processo", added, removed, previous:prev, current:next, reason, auditor:target.auditor }];
+          await saveA(target);
+          toast("Seleção atualizada e registrada no histórico.");
+          render(true);
+        } else if (act === "jsonAudit") { const x = S.audits.find(z => z.id === id); if (x) exportAuditJSON(x).catch(er=>toast("Erro: "+er.message,true)); }
+        else if (act === "rep") { const x = S.audits.find(z=>z.id===id); if (x) exportAuditJSON(x); } else if (act === "delA")  // Exclui a auditoria e suas fotos (pede confirmação)
           arm(b, async () => {
             const x = S.audits.find((z) => z.id === id);
             for (const k of AID)
@@ -2971,13 +3067,29 @@
             if (S.cur === id) S.cur = null;
             render(true);
           });
-        else if (act === "finish") {  // Conclui a auditoria
+        else if (act === "finish") {  // Conclui após validar justificativas e evidências obrigatórias
+          const qs = auditQuestions(a);
+          const semJust = qs.filter(q => !q.res && !hasJustification(q));
+          const naSemJust = qs.filter(q => q.res === "NA" && !hasJustification(q));
+          const semEvid = qs.filter(q => evidenceRequired(q) && !hasEvidence(q));
+          if (semJust.length || naSemJust.length || semEvid.length) {
+            const parts = [];
+            if (semJust.length) parts.push(`${semJust.length} pergunta(s) sem resposta e sem justificativa`);
+            if (naSemJust.length) parts.push(`${naSemJust.length} resposta(s) N/A sem justificativa`);
+            if (semEvid.length) parts.push(`${semEvid.length} pergunta(s) com evidência obrigatória pendente`);
+            toast("Não é possível concluir: " + parts.join("; ") + ".", true);
+            return;
+          }
           a.status = "concluida";
+          a.concludedAt = Date.now();
+          a.history = [...(a.history || []), { at:Date.now(), action:"Auditoria concluída", auditor:a.auditor }];
           await saveA(a);
           toast("Auditoria concluída.");
           render(true);
-        } else if (act === "reopen") {  // Reabre a auditoria
+        } else if (act === "reopen") {  // Reabre somente se ainda estiver abaixo do limite interno
+          if (isAuditLocked(a)) { toast("Auditoria bloqueada para edição.", true); return; }
           a.status = "andamento";
+          a.history = [...(a.history || []), { at:Date.now(), action:"Auditoria reaberta", auditor:a.auditor }];
           await saveA(a);
           render(true);
         } else if (act === "sum")  // Baixa o resumo de todas as auditorias
@@ -3037,6 +3149,7 @@
         const t = e.target,
           a = cur(),
           h = areaOf(location.hash.slice(1));
+        if (a && (a.readOnlyGeneral || isAuditLocked(a)) && (t.dataset.f === "obs" || t.dataset.f === "note" || t.id === "fAud")) { t.blur(); toast("Esta auditoria está disponível somente para consulta.", true); return; }
         if (t.dataset.f === "obs") {
           a.items[h].r[+t.dataset.i].obs = t.value;
           saveSoon(a);
@@ -3060,6 +3173,7 @@
       document.addEventListener("change", (e) => {
         const t = e.target;
         if (t.dataset.act === "photo" && t.files.length) {
+          if (cur() && (cur().readOnlyGeneral || isAuditLocked(cur()))) { toast("Esta auditoria está disponível somente para consulta.", true); t.value=""; return; }
           addPhotos([...t.files], areaOf(location.hash.slice(1)), +t.dataset.i);
           t.value = "";
         } else if (t.dataset.act === "impP" && t.files[0]) {
