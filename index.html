@@ -467,6 +467,36 @@
         border-color: transparent;
         background: var(--c);
       }
+      /* Pontuação percentual dos temas TOM e EXTRATORA */
+      .tom-ref table { table-layout: fixed; min-width: 620px; }
+      .tom-ref th, .tom-ref td { text-align: center; white-space: normal; }
+      .tom-ref thead th { font-size: 13px; }
+      .tom-ref tbody td { font-size: 12px; line-height: 1.35; }
+      .tom-options { display:flex; gap:8px; flex-wrap:wrap; margin:10px 0 6px; }
+      .tom-options button {
+        min-width:64px; padding:9px 13px; text-align:center;
+        border:1px solid var(--line); border-radius:4px;
+        background:var(--card); font-weight:600; position:relative;
+      }
+      .percent-help-tooltip {
+        position:absolute; z-index:30; left:50%; bottom:calc(100% + 10px);
+        transform:translateX(-50%); width:max-content; max-width:min(280px,75vw);
+        white-space:normal; text-align:left; line-height:1.4; font-size:12px;
+        font-weight:400; color:#fff; background:#252a33; padding:9px 11px;
+        border-radius:6px; box-shadow:0 4px 14px rgba(0,0,0,.22);
+        pointer-events:none; animation:percentTipIn .12s ease-out;
+      }
+      .percent-help-tooltip::after {
+        content:""; position:absolute; top:100%; left:50%; transform:translateX(-50%);
+        border:6px solid transparent; border-top-color:#252a33;
+      }
+      @keyframes percentTipIn { from { opacity:0; transform:translate(-50%,4px); } to { opacity:1; transform:translate(-50%,0); } }
+      .tom-options button:hover { background:var(--fundo); }
+      .tom-options button[aria-pressed="true"] {
+        color:#fff; background:var(--lateral); border-color:var(--lateral);
+        box-shadow:0 0 0 2px color-mix(in srgb, var(--lateral) 18%, transparent);
+      }
+      .tom-classificacao { color:var(--mut); font-size:12px; margin:4px 0 0; }
       /* Área de fotos de um item */
       .ph {
         display: flex;
@@ -525,6 +555,37 @@
       .ar b {
         text-align: right;
       }
+      /* Gráfico de colunas das famílias, com linha de meta */
+      .family-chart { display:grid; grid-template-columns:32px minmax(0,1fr) 150px; gap:10px; align-items:stretch; }
+      .family-axis { height:210px; display:flex; flex-direction:column; justify-content:space-between; color:var(--mut); font-size:11px; text-align:right; padding:0 0 18px; }
+      .family-plot { position:relative; height:210px; border-bottom:1px solid var(--line); background:repeating-linear-gradient(to bottom, transparent 0, transparent calc(25% - 1px), var(--line) 25%, transparent calc(25% + 1px)); }
+      .family-bars { position:absolute; inset:0 0 0 0; display:flex; align-items:stretch; justify-content:space-around; gap:8px; }
+      .family-col { position:relative; flex:1; max-width:110px; height:100%; display:flex; flex-direction:column; justify-content:flex-end; align-items:center; }
+      .family-value { font-size:12px; font-weight:700; margin-bottom:4px; color:var(--text); }
+      .family-bar { width:min(62%,58px); min-height:2px; border-radius:5px 5px 0 0; position:relative; }
+      .family-name { position:absolute; top:calc(100% + 7px); width:130%; text-align:center; font-size:11px; line-height:1.2; color:var(--text); }
+      .family-target { position:absolute; left:0; right:0; bottom:75%; border-top:2px dashed #e58b24; z-index:2; pointer-events:none; }
+      .family-target-label { position:absolute; right:0; top:-17px; background:var(--card); color:#c87817; font-size:10px; padding:0 3px; }
+      .family-critical { align-self:center; text-align:center; padding:16px 8px; border-radius:8px; background:var(--fundo); }
+      .family-critical strong { display:block; font-size:30px; line-height:1.2; }
+      .family-legend { display:flex; justify-content:center; gap:16px; flex-wrap:wrap; margin-top:30px; font-size:11px; color:var(--mut); }
+      .family-legend i { display:inline-block; width:18px; border-top:2px dashed #e58b24; vertical-align:middle; margin-right:5px; }
+      @media(max-width:600px){ .family-chart{grid-template-columns:26px minmax(0,1fr);}.family-critical{grid-column:1/-1}.family-name{font-size:10px} }
+      /* Gráficos de colunas complementares do dashboard */
+      .mini-chart { display:grid; grid-template-columns:30px minmax(0,1fr); gap:8px; align-items:stretch; }
+      .mini-axis { height:150px; display:flex; flex-direction:column; justify-content:space-between; color:var(--mut); font-size:10px; text-align:right; padding-bottom:18px; }
+      .mini-plot { position:relative; height:150px; margin-bottom:48px; border-bottom:1px solid var(--line); background:repeating-linear-gradient(to bottom, transparent 0, transparent calc(25% - 1px), var(--line) 25%, transparent calc(25% + 1px)); }
+      .mini-bars { position:absolute; inset:0; display:flex; align-items:stretch; justify-content:space-around; gap:5px; }
+      .mini-col { position:relative; flex:1; min-width:0; max-width:110px; height:100%; display:flex; flex-direction:column; justify-content:flex-end; align-items:center; }
+      .mini-value { font-size:11px; font-weight:700; margin-bottom:3px; white-space:nowrap; color:var(--text); }
+      .mini-bar { width:min(62%,54px); min-height:2px; border-radius:4px 4px 0 0; }
+      .mini-name { position:absolute; top:calc(100% + 6px); width:100%; text-align:center; font-size:10px; line-height:1.15; color:var(--text); white-space:normal; overflow-wrap:normal; word-break:normal; hyphens:none; }
+      .mini-detail { position:absolute; top:calc(100% + 30px); font-size:9px; color:var(--mut); white-space:nowrap; }
+      .mini-legend { display:flex; justify-content:center; margin-top:32px; font-size:10px; color:var(--mut); }
+      .mini-legend i { display:inline-block; width:18px; border-top:2px dashed #e58b24; vertical-align:middle; margin-right:5px; }
+      .mini-target { position:absolute; left:0; right:0; bottom:75%; border-top:2px dashed #e58b24; z-index:2; pointer-events:none; }
+      @media(max-width:1000px){ .dashboard-charts { grid-template-columns:1fr; } }
+      @media(max-width:600px){ .mini-axis{font-size:9px}.mini-name{font-size:9px} }
       /* Medidor circular da pontuação geral */
       .gauge {
         width: 150px;
@@ -1131,10 +1192,8 @@
           id: "tom",
           nome: "TOM",
           itens: [
-            "A rotina de gestão diária da manutenção (reunião e quadro) é realizada",
-            "Ordens de serviço são abertas, priorizadas e encerradas no sistema",
-            "Indicadores (disponibilidade, MTBF, MTTR) são acompanhados",
-            "O plano de manutenção preventiva está atualizado e é cumprido",
+            "As Ordens de Serviço, preventivas/corretivas/preditivas, estão sendo executadas no prazo e estão sendo corretamente preenchidas com a adição de comentários técnicos e imagens do trabalho realizado? (usar amostragem dos últimos 30 dias)",
+            "Todos os equipamentos estão cadastrados e têm suas informações técnicas preenchidas do TOM? (usar relatório TIM como referência de informações técnicas)",
           ],
         },
         {
@@ -1182,9 +1241,8 @@
       const AID = AREAS.map((a) => a.id);
       // Resultados possíveis: [rótulo, peso na pontuação, cor]; N/A não entra na nota
       const RES = {
-        C: ["Conforme", 1, "#2e9e5b"],
-        P: ["Parcial", 0.5, "#e8a317"],
-        N: ["Não conforme", 0, "#d64545"],
+        SIM: ["SIM", 1, "#2e9e5b"],
+        NAO: ["NÃO", 0, "#d64545"],
         NA: ["N/A", null, "#7a8a90"],
       };
       // Estrutura do menu lateral (grupos e itens)
@@ -1201,12 +1259,6 @@
             { id: "resultados", r: "RESULTADOS", cab: 1 },
             { id: "dashboard", r: "DASHBOARD" },
             { id: "unidade", r: "UNIDADE" },
-          ],
-        },
-        {
-          itens: [
-            { id: "auditar", r: "AUDITAR" },
-            { id: "resumo-auditoria", r: "RESUMO DA AUDITORIA" },
           ],
         },
         {
@@ -1364,22 +1416,59 @@
       const hasEvidence = (q) => (q.ph || []).length > 0 || (q.links || []).some(l => okUrl(l.url));
       const auditIdentity = (a) => [String(a.region||"").trim().toLowerCase(),String(a.plant||"").trim().toLowerCase(),String(a.date||"")].join("|");
 
-      // Nota de uma área: média dos itens respondidos (ignora N/A e sem resposta)
+      // Pontuação binária: SIM=100%, NÃO=0%; N/A exige justificativa e sai da média.
+      const percentScore = (q, field) => Number.isFinite(q[field]) ? q[field] : q.res === "C" ? 100 : q.res === "P" ? 50 : q.res === "NAO" ? 0 : null;
+      const isPercentQuestion = (q) => Number.isFinite(q.tomPct) || Number.isFinite(q.extratoraPct);
+      const questionAnswered = (q) => !!q.res || isPercentQuestion(q);
+      const applicableQuestions = (rows) => rows.filter(q => q.res !== "NA");
       function aScore(a, id) {
-        const it = a.items[id].r.filter((x) => x.res && x.res !== "NA");
-        return it.length
-          ? it.reduce((s, x) => s + RES[x.res][1], 0) / it.length
-          : null;
+        let rows = a.items[id].r;
+        if (id === "equipamentos-processo") rows = rows.filter(q => q.eq && selectedProcessIds(a).includes(q.eq));
+        rows = applicableQuestions(rows);
+        return rows.length ? rows.reduce((sum, q) => sum + (q.res === "SIM" ? 1 : 0), 0) / rows.length : null;
       }
       // Nota geral da auditoria: média das notas das áreas
       function tScore(a) {
         const v = AID.map((i) => aScore(a, i)).filter((x) => x != null);
         return v.length ? v.reduce((s, x) => s + x, 0) / v.length : null;
       }
+      // Famílias operacionais dos equipamentos de processo.
+      const EQUIP_FAMILIES = [
+        { id: "lavagem", nome: "Lavagem", equipamentos: ["extratora", "tunel", "prensa", "centrifuga"] },
+        { id: "secagem", nome: "Secagem", equipamentos: ["secador-aereo", "secador-de-piso"] },
+        { id: "acabamento", nome: "Acabamento", equipamentos: ["alimentador", "calandra", "dobrador"] },
+      ];
+      // Nota individual: perguntas sem resposta contam como NÃO; N/A justificado é excluído.
+      function equipmentScore(a, eqId) {
+        const eq = EQUIP[eqId];
+        if (!eq) return null;
+        const answers = a.items[eq.area].r.filter(q => q.eq === eqId && q.res !== "NA");
+        if (!answers.length) return null;
+        return answers.reduce((sum, q) => sum + (q.res === "SIM" ? 1 : 0), 0) / answers.length;
+      }
+      // Média simples das notas disponíveis dos equipamentos selecionados em cada família.
+      function familyScore(a, family) {
+        const selected = selectedProcessIds(a);
+        const scores = family.equipamentos
+          .filter(id => selected.includes(id) && EQUIP[id])
+          .map(id => equipmentScore(a, id))
+          .filter(value => value != null);
+        return scores.length ? scores.reduce((sum, value) => sum + value, 0) / scores.length : null;
+      }
+      const familyIndicators = (a) => EQUIP_FAMILIES.map(family => ({ ...family, score: familyScore(a, family) }));
+      // Média consolidada: considera cada equipamento de processo selecionado e todos os críticos.
+      // Cada equipamento tem o mesmo peso; perguntas sem resposta valem zero e N/A é excluído.
+      function allEquipmentAverage(a) {
+        const equipmentIds = [...new Set([...selectedProcessIds(a), ...criticalEquipIds()])];
+        const scores = equipmentIds
+          .map(id => equipmentScore(a, id))
+          .filter(score => score != null);
+        return scores.length ? scores.reduce((sum, score) => sum + score, 0) / scores.length : null;
+      }
       // Progresso de uma área: [itens respondidos, total de itens]
       const prog = (a, id) => {
         const r = a.items[id].r;
-        return [r.filter((x) => x.res).length, r.length];
+        return [r.filter((x) => questionAnswered(x)).length, r.length];
       };
       // Total de fotos anexadas na auditoria
       const nPhotos = (a) =>
@@ -1683,7 +1772,7 @@
             wi.addRow([
               x.nome + (q.eq && EQUIP[q.eq] ? " · " + EQUIP[q.eq].nome : ""),
               q.q,
-              q.res ? RES[q.res][0] : "Não respondido",
+              q.res ? RES[q.res][0] : "NÃO (sem resposta)",
               q.obs,
               q.ph.length,
               (q.links || [])
@@ -1963,14 +2052,14 @@
       const fillRate = (a) => {
         const qs = auditQuestions(a);
         const total = qs.length;
-        const answered = qs.filter(q => q.res && (q.res !== "NA" || hasJustification(q))).length;
+        const answered = qs.filter(q => (isPercentQuestion(q) || (q.res && (q.res !== "NA" || hasJustification(q))))).length;
         return total ? answered / total : 0;
       };
       // Temas totalmente em branco: possuem itens no checklist, mas nenhum foi respondido
       const blankAreas = (a) => AREAS
         .map((x) => {
           const r = (a.items[x.id] && a.items[x.id].r) || [];
-          const respondidos = r.filter((q) => !!q.res).length;
+          const respondidos = r.filter((q) => questionAnswered(q)).length;
           return { id: x.id, nome: x.nome, total: r.length, respondidos };
         })
         .filter((x) => x.total > 0 && x.respondidos === 0);
@@ -2037,7 +2126,7 @@
         if (!L.length) {
           const emptyBars = AREAS.map((x) => barRow(x.nome, 0)).join("");
           const emptyPts = [];
-          const emptyCnt = { C: 0, P: 0, N: 0, NA: 0, "": 0 };
+          const emptyCnt = { SIM: 0, NAO: 0, NA: 0, "": 0 };
           const emptySeg = Object.entries(RES).map(([k, v]) => [k, v[0], v[2]]).concat([["", "Sem resposta", "var(--line)"]]);
           charts = `<div class="cols">
   <div class="card"><h3>Pontuação média por área</h3>${emptyBars}</div>
@@ -2058,7 +2147,7 @@
           const pts = Object.keys(mo)
             .sort()
             .map((k) => [k.slice(5) + "/" + k.slice(2, 4), avgOf(mo[k])]);
-          const cnt = { C: 0, P: 0, N: 0, NA: 0, "": 0 };
+          const cnt = { SIM: 0, NAO: 0, NA: 0, "": 0 };
           L.forEach((a) => AID.forEach((i) => a.items[i].r.forEach((q) => cnt[q.res || ""]++)));
           const tot = Object.values(cnt).reduce((s, x) => s + x, 0);
           const seg = Object.entries(RES).map(([k, v]) => [k, v[0], v[2]]).concat([["", "Sem resposta", "var(--line)"]]);
@@ -2118,6 +2207,15 @@
         ["SÃO PAULO", "SANTANA", "SP"]
       ];
       // Regionais disponíveis (valores únicos da coluna REGIÃO)
+      const REGIAO_DEMO = "REGIONAL DEMONSTRAÇÃO";
+      // Unidades fictícias disponíveis também no formulário para testes dos indicadores.
+      FILIAIS.push(
+        [REGIAO_DEMO, "DEMO - LAVAGEM COMPLETA", "SP"],
+        [REGIAO_DEMO, "DEMO - LAVAGEM E SECAGEM", "SP"],
+        [REGIAO_DEMO, "DEMO - SECAGEM E ACABAMENTO", "SP"],
+        [REGIAO_DEMO, "DEMO - ACABAMENTO PARCIAL", "SP"],
+        [REGIAO_DEMO, "DEMO - AUDITORIA EM ANDAMENTO", "SP"]
+      );
       const REGIOES = [...new Set(FILIAIS.map((f) => f[0]))].sort((a, b) => a.localeCompare(b));
       // Página Nova auditoria: Regional -> Planta -> Auditor -> Data (as listas vêm da planilha Filiais)
       function nova() {
@@ -2173,33 +2271,33 @@
           ref = S.plants.find(
             (p) => p.name.toLowerCase() === a.plant.toLowerCase(),
           );
-        return `${eq ? '<button class="btn sec sm" data-rota="' + id + '" style="margin-bottom:10px">← ' + esc(A.nome) + "</button>" : ""}<h2>${eq ? esc(EQUIP[eq].nome) : A.nome}</h2><p class="sub">${esc(a.plant)} · ${esc(a.auditor)} · ${fmtD(a.date)}${AREA_QUADROS[id] && !eq ? "" : ` · ${n}/${t} itens respondidos · pontuação da área: <b style="color:${bcol(aScore(a, id))}">${pct(aScore(a, id))}</b>`}${ref && ref.ref != null ? ` · score TIM de referência: ${pct(ref.ref)}` : ""}</p>${eq ? eqBox(eq) : temaBox(id) + quadrosBox(id)}
+        return `${eq ? '<button class="btn sec sm" data-rota="' + id + '" style="margin-bottom:10px">← ' + esc(A.nome) + "</button>" : ""}<h2>${eq ? esc(EQUIP[eq].nome) : A.nome}</h2><p class="sub">${esc(a.plant)} · ${esc(a.auditor)} · ${fmtD(a.date)}${AREA_QUADROS[id] && !eq ? "" : ` · ${n}/${t} itens respondidos · pontuação ${eq ? "do equipamento" : "da área"}: <b style="color:${bcol(eq ? equipmentScore(a, eq) : aScore(a, id))}">${pct(eq ? equipmentScore(a, eq) : aScore(a, id))}</b>`}${ref && ref.ref != null ? ` · score TIM de referência: ${pct(ref.ref)}` : ""}</p>${eq ? eqBox(eq) : temaBox(id) + quadrosBox(id)}
   ${AREA_QUADROS[id] && !eq ? "" : d.r
-    .map(
-      (
-        q,
-        i,
-      ) => eq && q.eq !== eq ? "" : `<div class="card q ${q.res}" data-q="${i}"><div class="qt"><span>${eq ? d.r.slice(0, i + 1).filter((z) => z.eq === eq).length : i + 1}. ${esc(q.q)}${q.nv ? ` <span class="pill" style="background:var(--topo);margin-left:6px;white-space:nowrap">${esc(q.nv)}</span>` : ""}</span>${q.custom ? `<button class="btn sm sec" data-act="rmq" data-i="${i}" data-label="Remover">Remover</button>` : ""}</div>
-   <div class="resp">${Object.entries(RES)
      .map(
-       ([k, v]) =>
-         `<button style="--c:${v[2]}" data-act="res" data-i="${i}" data-v="${k}" aria-pressed="${q.res === k}">${v[0]}</button>`,
+       (
+         q,
+         i,
+       ) => eq && q.eq !== eq ? "" : `<div class="card q ${q.res}" data-q="${i}"><div class="qt"><span>${eq ? d.r.slice(0, i + 1).filter((z) => z.eq === eq).length : i + 1}. ${esc(q.q)}${q.nv ? ` <span class="pill" style="background:var(--topo);margin-left:6px;white-space:nowrap">${esc(q.nv)}</span>` : ""}</span>${q.custom ? `<button class="btn sm sec" data-act="rmq" data-i="${i}" data-label="Remover">Remover</button>` : ""}</div>
+    <div class="resp">${Object.entries(RES)
+      .map(
+        ([k, v]) =>
+          `<button style="--c:${v[2]}" data-act="res" data-i="${i}" data-v="${k}" aria-pressed="${q.res === k}">${v[0]}</button>`,
+      )
+      .join("")}</div>
+    <textarea data-f="obs" data-i="${i}" placeholder="Justificativa (quando necessário), observações ou ação necessária…">${esc(q.obs)}</textarea>
+    <div class="ph">${q.ph.map((p) => (S.photos[p] ? `<img src="${S.photos[p].data}" alt="Foto ${i + 1}" data-act="lb" data-id="${p}">` : "")).join("")}<label class="addph">+ Foto<input type="file" accept="image/*" multiple hidden data-act="photo" data-i="${i}"></label></div>
+    <p class="sub" style="margin:8px 0 0;font-size:11.5px">Dica: arraste imagens para este item, ou clique nele e cole (Ctrl+V).</p>
+    <div class="lks">${(q.links || [])
+      .filter((l) => okUrl(l.url))
+      .map(
+        (l) =>
+          `<span class="lk"><a href="${esc(l.url)}" target="_blank" rel="noopener noreferrer">🔗 ${esc(l.label || host(l.url))}</a><button class="btn sm sec" data-act="prev" data-i="${i}" data-id="${l.id}" aria-label="Pré-visualizar imagem" title="Pré-visualizar">👁</button><button class="btn sm sec" data-act="rml" data-i="${i}" data-id="${l.id}" data-label="✕" aria-label="Remover link">✕</button></span>`,
+      )
+      .join("")}</div>
+    <div class="row" style="margin-top:8px"><input type="text" id="lk${i}" placeholder="Link da imagem (https://…)" style="flex:1;min-width:200px"><button class="btn sm" data-act="addl" data-i="${i}">Adicionar link</button></div></div>`,
      )
-     .join("")}</div>
-   <textarea data-f="obs" data-i="${i}" placeholder="Justificativa (quando necessário), observações ou ação necessária…">${esc(q.obs)}</textarea>
-   <div class="ph">${q.ph.map((p) => (S.photos[p] ? `<img src="${S.photos[p].data}" alt="Foto ${i + 1}" data-act="lb" data-id="${p}">` : "")).join("")}<label class="addph">+ Foto<input type="file" accept="image/*" multiple hidden data-act="photo" data-i="${i}"></label></div>
-   <p class="sub" style="margin:8px 0 0;font-size:11.5px">Dica: arraste imagens para este item, ou clique nele e cole (Ctrl+V).</p>
-   <div class="lks">${(q.links || [])
-     .filter((l) => okUrl(l.url))
-     .map(
-       (l) =>
-         `<span class="lk"><a href="${esc(l.url)}" target="_blank" rel="noopener noreferrer">🔗 ${esc(l.label || host(l.url))}</a><button class="btn sm sec" data-act="prev" data-i="${i}" data-id="${l.id}" aria-label="Pré-visualizar imagem" title="Pré-visualizar">👁</button><button class="btn sm sec" data-act="rml" data-i="${i}" data-id="${l.id}" data-label="✕" aria-label="Remover link">✕</button></span>`,
-     )
-     .join("")}</div>
-   <div class="row" style="margin-top:8px"><input type="text" id="lk${i}" placeholder="Link da imagem (https://…)" style="flex:1;min-width:200px"><button class="btn sm" data-act="addl" data-i="${i}">Adicionar link</button></div></div>`,
-    )
-    .join("")}
-  ${AREA_QUADROS[id] && !eq ? "" : '<div class="card"><div class="row"><input type="text" id="newq" placeholder="Adicionar um item a esta área…" style="flex:1;min-width:200px"><button class="btn" data-act="addq">Adicionar item</button></div></div>'}
+     .join("")}
+  ${eq || id === "tom" ? "" : '<div class="card"><div class="row"><input type="text" id="newq" placeholder="Adicionar um item a esta área…" style="flex:1;min-width:200px"><button class="btn" data-act="addq">Adicionar item</button></div></div>'}
   ${eq ? "" : `<div class="card"><h3>Observações gerais da área</h3><textarea data-f="note" placeholder="Pontos fortes, riscos e recomendações desta área…">${esc(d.note)}</textarea></div>`}`;
       }
       // Página Resumo da auditoria: nota, pontos de atenção e conclusão
@@ -2210,7 +2308,7 @@
           aten = [];
         AREAS.forEach((x) =>
           a.items[x.id].r.forEach((q) => {
-            if (q.res === "N") aten.push([q.eq && EQUIP[q.eq] ? x.nome + " · " + EQUIP[q.eq].nome : x.nome, q]);
+            if (q.res === "NAO") aten.push([q.eq && EQUIP[q.eq] ? x.nome + " · " + EQUIP[q.eq].nome : x.nome, q]);
           }),
         );
         const tot = AID.reduce((s, i) => s + a.items[i].r.length, 0),
@@ -2219,6 +2317,7 @@
   <div class="cols"><div class="card"><div class="gauge" style="background:conic-gradient(${bcol(t)} ${(t || 0) * 100}%,var(--line) 0)"><div>${pct(t)}</div></div>
   <p class="sub" style="text-align:center;margin:10px 0 0">${resp} de ${tot} itens respondidos · ${nPhotos(a)} fotos · ${nLinks(a)} links</p></div>
   <div class="card"><h3>Pontuação por área</h3>${AREAS.map((x) => `<div class="ar"><span>${x.nome}</span><div class="bar"><i style="width:${(aScore(a, x.id) || 0) * 100}%;background:${bcol(aScore(a, x.id))}"></i></div><b>${pct(aScore(a, x.id))}</b></div>`).join("")}</div></div>
+  <div class="card"><h3>Indicadores por família de equipamentos</h3><p class="sub" style="margin:0 0 10px">Média das notas dos equipamentos selecionados que possuem respostas pontuáveis.</p>${familyIndicators(a).map(f => `<div class="ar"><span>${f.nome}</span><div class="bar"><i style="width:${(f.score || 0) * 100}%;background:${bcol(f.score)}"></i></div><b>${pct(f.score)}</b></div>`).join("")}</div>
   <div class="card"><h3>Pontos de atenção (não conformes)</h3>${aten.length ? `<div class="tw"><table><thead><tr><th>Área</th><th>Item</th><th>Observação</th></tr></thead><tbody>${aten.map(([n, q]) => `<tr><td>${n}</td><td style="white-space:normal">${esc(q.q)}</td><td style="white-space:normal">${esc(q.obs)}</td></tr>`).join("")}</tbody></table></div>` : '<p class="sub" style="margin:0">Nenhum item não conforme.</p>'}</div>
   <div class="card"><div class="row">${a.status === "concluida" ? `<button class="btn sec" data-act="reopen">Reabrir auditoria</button>` : `<button class="btn" data-act="finish">Concluir auditoria</button>`}<button class="btn sec" data-act="jsonAudit" data-id="${a.id}">Exportar JSON (.json)</button></div>
   ${resp < tot && a.status !== "concluida" ? `<p class="sub" style="margin:10px 0 0">Ainda há ${tot - resp} itens sem resposta. Perguntas sem resposta exigem justificativa; N/A também exige justificativa.</p>` : ""}</div>`;
@@ -2302,10 +2401,10 @@
         const prev = lista.find((x) => x.id !== a.id && x.plant.toLowerCase() === a.plant.toLowerCase() && x.date < a.date && tScore(x) != null);
         const itens = [];
         AREAS.forEach((x) => a.items[x.id].r.forEach((q) => itens.push([x, q])));
-        const cnt = { C: 0, P: 0, N: 0, NA: 0 },
+        const cnt = { SIM: 0, NAO: 0, NA: 0, "": 0 },
           tot = itens.length,
-          resp = itens.filter(([, q]) => q.res).length;
-        itens.forEach(([, q]) => q.res && cnt[q.res]++);
+          resp = itens.filter(([x, q]) => questionAnswered(q)).length;
+        itens.forEach(([, q]) => { cnt[q.res || ""]++; });
         const temEv = (q) => q.ph.length || (q.links || []).some((l) => okUrl(l.url)),
           evid = itens.filter(([, q]) => q.res && temEv(q)).length,
           aval = resp - cnt.NA,
@@ -2318,16 +2417,29 @@
           return `<span style="color:${d > 0 ? "var(--good)" : d < 0 ? "var(--bad)" : "var(--mut)"}">${d > 0 ? "▲ +" : d < 0 ? "▼ " : "= "}${d}</span>`;
         };
         const sc = (l) => {
-          const v = l.filter((q) => q.res && q.res !== "NA");
-          return v.length ? v.reduce((s, q) => s + RES[q.res][1], 0) / v.length : null;
+          const v = l.filter((q) => q.res !== "NA");
+          return v.length ? v.reduce((s, q) => s + (q.res === "SIM" ? 1 : 0), 0) / v.length : null;
         };
         const sub = prev ? `${dl(t, tp)} p.p. vs ${fmtD(prev.date)}` : "sem auditoria anterior para comparar";
         const seg = Object.entries(RES).map(([k, v]) => [v[0], v[2], cnt[k]]).concat([["Sem resposta", "var(--line)", tot - resp]]);
         const wide = "grid-template-columns:minmax(110px,1fr) 2fr 56px 64px";
-        const aten = itens.filter(([, q]) => q.res === "N");
+        const aten = itens.filter(([, q]) => q.res === "NAO");
         const eqRows = Object.entries(EQUIP)
-          .map(([id, e]) => [e.nome, sc(a.items[e.area].r.filter((q) => q.eq === id))])
+          .filter(([id, e]) => e.area === "equipamentos-criticos" || selectedProcessIds(a).includes(id))
+          .map(([id, e]) => [e.nome, equipmentScore(a, id)])
           .filter(([, v]) => v != null);
+        const columnChart = (title, rows, color, note = "") => {
+          const valid = rows.filter((r) => r.value != null);
+          return `<div class="card"><h3>${title}</h3><div class="mini-chart"><div class="mini-axis"><span>100%</span><span>75%</span><span>50%</span><span>25%</span><span>0%</span></div><div class="mini-plot"><div class="mini-target" title="Meta 75%"></div><div class="mini-bars">${valid.map((r) => `<div class="mini-col"><span class="mini-value">${pct(r.value)}</span><div class="mini-bar" style="height:${Math.max(0, Math.min(100, r.value * 100))}%;background:${color}"></div><span class="mini-name">${r.name}</span>${r.detail ? `<span class="mini-detail">${r.detail}</span>` : ""}</div>`).join("")}</div></div></div><div class="mini-legend"><span><i></i>Meta de pontuação (75%)</span></div>${note ? `<p class="sub" style="margin:8px 0 0">${note}</p>` : ""}</div>`;
+        };
+        const familyRows = familyIndicators(a);
+        const criticalScores = criticalEquipIds().map(id => equipmentScore(a, id)).filter(v => v != null);
+        const criticalAverage = criticalScores.length ? criticalScores.reduce((sum, v) => sum + v, 0) / criticalScores.length : null;
+        // Média exibida na caixa lateral do gráfico: todos os equipamentos de processo selecionados + críticos.
+        const allEquipmentAverageValue = allEquipmentAverage(a);
+        const chartRows = familyRows.concat([{ nome: "Equipamentos críticos", score: criticalAverage }]);
+        const chartColors = ["#2786c8", "#28a568", "#f39a2e", "#7650a6"];
+        const familyChart = `<div class="family-chart"><div class="family-axis"><span>100%</span><span>75%</span><span>50%</span><span>25%</span><span>0%</span></div><div class="family-plot"><div class="family-target"><span class="family-target-label">Meta 75%</span></div><div class="family-bars">${chartRows.map((f, i) => `<div class="family-col"><span class="family-value">${pct(f.score)}</span><div class="family-bar" style="height:${f.score == null ? 0 : Math.max(2, f.score * 100)}%;background:${chartColors[i]}"></div><span class="family-name">${f.nome}</span></div>`).join("")}</div></div><div class="family-critical"><span class="sub">Média de todos os equipamentos</span><strong>${pct(allEquipmentAverageValue)}</strong></div></div><div class="family-legend"><span><i></i>Meta de pontuação (75%)</span></div>`;
         const daysSinceUpdate = Math.floor((Date.now()-(a.updated||a.created||Date.now()))/86400000);
         const staleBanner = a.status !== "concluida" && daysSinceUpdate >= 7 ? `<div class="card" style="border-left:4px solid ${daysSinceUpdate>=15?'var(--bad)':'var(--warn)'}"><b>${daysSinceUpdate>=15?'Atenção: auditoria sem atualização há 15 dias ou mais.':'Atenção: auditoria sem atualização há 7 dias ou mais.'}</b><p class="sub" style="margin:4px 0 0">Última atualização há ${daysSinceUpdate} dias. O alerta não bloqueia a auditoria.</p></div>` : "";
         return `<h2>Dashboard</h2><p class="sub">Indicadores de uma auditoria, com comparação com a anterior da mesma planta.</p>
@@ -2335,25 +2447,24 @@
   <div class="card"><div class="row"><label class="f" style="min-width:320px;flex:1;max-width:560px">Auditoria<select id="dSel">${lista.map((x) => `<option value="${x.id}" ${x.id === a.id ? "selected" : ""}>${esc(x.plant)} · ${fmtD(x.date)} · ${stTxt(x)}</option>`).join("")}</select></label>
   <button class="btn sm" data-act="open" data-id="${a.id}" style="align-self:flex-end">Abrir auditoria</button><button class="btn sm sec" data-act="jsonAudit" data-id="${a.id}" style="align-self:flex-end">Exportar JSON</button></div>
   <p class="sub" style="margin:10px 0 0">${esc(a.plant)} · ${esc(regOf(a))} · auditor: ${esc(a.auditor)} · ${pill(a)}</p></div>
-  <div class="kpis">${kpi("Pontuação geral", pct(t), sub, bcol(t))}${kpi("Itens respondidos", resp + "/" + tot, pct(tot ? resp / tot : null) + " do checklist", "var(--lateral)")}${kpi("Conformes", cnt.C, pct(aval > 0 ? cnt.C / aval : null) + " dos itens avaliados", "var(--good)")}${kpi("Não conformes", cnt.N, pct(aval > 0 ? cnt.N / aval : null) + " dos itens avaliados", "var(--bad)")}${kpi("Com evidência", evid, pct(resp ? evid / resp : null) + " dos respondidos", "var(--s1)")}${kpi("Fotos / links", nPhotos(a) + " / " + nLinks(a), "evidências anexadas", "var(--topo)")}</div>
+  <div class="kpis">${kpi("Pontuação geral", pct(t), sub, bcol(t))}${kpi("Itens respondidos", resp + "/" + tot, pct(tot ? resp / tot : null) + " do checklist", "var(--lateral)")}${kpi("SIM", cnt.SIM, pct(aval > 0 ? cnt.SIM / aval : null) + " dos itens avaliados", "var(--good)")}${kpi("NÃO", cnt.NAO, pct(aval > 0 ? cnt.NAO / aval : null) + " dos itens avaliados", "var(--bad)")}${kpi("Com evidência", evid, pct(resp ? evid / resp : null) + " dos respondidos", "var(--s1)")}${kpi("Fotos / links", nPhotos(a) + " / " + nLinks(a), "evidências anexadas", "var(--topo)")}</div>
+  <div class="cols">
+  <div class="card"><h3>Pontuação geral</h3><div class="gauge" style="background:conic-gradient(${bcol(t)} ${(t || 0) * 100}%,var(--line) 0)"><div>${pct(t)}</div></div><p class="sub" style="text-align:center;margin:10px 0 0">${sub}</p></div>
+  <div class="card"><h3>Indicadores por família de equipamentos</h3><p class="sub" style="margin:0 0 14px">Média das notas dos equipamentos selecionados. A linha tracejada indica a meta de 75%.</p>${familyChart}</div></div>
+  <div class="cols" style="margin-top:14px">
   <div class="card"><h3>Temas ainda não iniciados nesta auditoria</h3><p class="sub" style="margin:0 0 10px">Temas que possuem itens no checklist, mas ainda não receberam nenhuma resposta.</p>
   <div class="row" style="align-items:center;justify-content:space-between;margin-bottom:8px"><b>${blankAreas(a).length} tema(s) em branco</b><span class="sub">${pct(fillRate(a))} do checklist preenchido</span></div>
   ${blankAreaTags(a)}</div>
-  <div class="cols">
-  <div class="card"><h3>Pontuação geral</h3><div class="gauge" style="background:conic-gradient(${bcol(t)} ${(t || 0) * 100}%,var(--line) 0)"><div>${pct(t)}</div></div><p class="sub" style="text-align:center;margin:10px 0 0">${sub}</p></div>
   <div class="card"><h3>Distribuição das respostas</h3><div class="stack">${seg.map(([n, col, c]) => (c ? `<i title="${n}: ${c}" style="width:${(c / tot) * 100}%;background:${col}"></i>` : "")).join("")}</div>
-  <div class="leg">${seg.map(([n, col, c]) => `<span><i style="background:${col}"></i>${n}: <b>${c}</b></span>`).join("")}</div></div>
-  <div class="card"><h3>Pontuação por área (e variação em p.p.)</h3>${AREAS.map((x) => `<div class="ar" style="${wide}"><span>${x.nome}</span><div class="bar"><i style="width:${(aScore(a, x.id) || 0) * 100}%;background:${bcol(aScore(a, x.id))}"></i></div><b>${pct(aScore(a, x.id))}</b><span style="text-align:right">${dl(aScore(a, x.id), prev ? aScore(prev, x.id) : null)}</span></div>`).join("")}</div>
-  <div class="card"><h3>Andamento do preenchimento por área</h3>${AREAS.map((x) => {
-    const [n, m] = prog(a, x.id);
-    return `<div class="ar" style="${wide}"><span>${x.nome}</span><div class="bar"><i style="width:${m ? (n / m) * 100 : 0}%;background:var(--topo)"></i></div><b>${n}/${m}</b><span></span></div>`;
-  }).join("")}</div>
-  ${eqRows.length ? `<div class="card"><h3>Pontuação por equipamento</h3>${eqRows.map(([n, v]) => barRow(n, v)).join("")}</div>` : ""}
-  <div class="card"><h3>Cobertura de evidências por área</h3>${AREAS.map((x) => {
-    const r = a.items[x.id].r.filter((q) => q.res),
-      v = r.length ? r.filter(temEv).length / r.length : null;
-    return `<div class="ar"><span>${x.nome}</span><div class="bar"><i style="width:${(v || 0) * 100}%;background:var(--s1)"></i></div><b>${pct(v)}</b></div>`;
-  }).join("")}<p class="sub" style="margin:8px 0 0">Itens respondidos que têm foto ou link de imagem.</p></div></div>
+  <div class="leg">${seg.map(([n, col, c]) => `<span><i style="background:${col}"></i>${n}: <b>${c}</b></span>`).join("")}</div></div></div>
+  <div class="cols dashboard-charts" style="margin-top:14px">
+  ${columnChart("Pontuação por área", AREAS.map((x) => ({ name: x.nome, value: aScore(a, x.id), detail: dl(aScore(a, x.id), prev ? aScore(prev, x.id) : null) })), "#2786c8", prev ? "Variação em pontos percentuais em relação à auditoria anterior." : "Sem auditoria anterior para comparação.")}
+  ${columnChart("Andamento do preenchimento por área", AREAS.map((x) => { const [n, m] = prog(a, x.id); return { name: x.nome, value: m ? n / m : 0, detail: `${n}/${m} itens` }; }), "#28a568")}
+  </div>
+  <div class="cols dashboard-charts" style="margin-top:14px">
+  ${eqRows.length ? columnChart("Pontuação por equipamento", eqRows.map(([n, v]) => ({ name: n, value: v })), "#7650a6") : ""}
+  ${columnChart("Cobertura de evidências por área", AREAS.map((x) => { const r = a.items[x.id].r.filter((q) => q.res), v = r.length ? r.filter(temEv).length / r.length : null; return { name: x.nome, value: v }; }), "#27aeb8", "Percentual de itens respondidos que possuem foto ou link de imagem.")}
+  </div>
   <div class="card"><h3>Pontos de atenção (não conformes) · ${aten.length}</h3>${aten.length ? `<div class="tw"><table><thead><tr><th>Área</th><th>Item</th><th>Observação</th></tr></thead><tbody>${aten.slice(0, 10).map(([x, q]) => `<tr><td>${x.nome}${q.eq && EQUIP[q.eq] ? " · " + EQUIP[q.eq].nome : ""}</td><td style="white-space:normal">${esc(q.q)}</td><td style="white-space:normal">${esc(q.obs)}</td></tr>`).join("")}</tbody></table></div>${aten.length > 10 ? `<p class="sub" style="margin:8px 0 0">e mais ${aten.length - 10} itens. Veja todos no Resumo da auditoria.</p>` : ""}` : '<p class="sub" style="margin:0">Nenhum item não conforme.</p>'}</div>`;
       }
       // Página Exportar dados: relatórios e backup
@@ -2392,7 +2503,7 @@
       /* ===== Ajuda (abas: Auditoria, Temas, Como usar) ===== */
       // Texto da aba 'Como usar' da Ajuda
       const comoUsar = () =>
-        `<h2>Ajuda · Como usar</h2><div class="card"><p style="margin:0 0 8px"><b>1.</b> Clique em “Nova auditoria”, escolha a planta e informe o auditor.</p><p style="margin:0 0 8px"><b>2.</b> Em AUDITAR, percorra cada área: marque Conforme, Parcial, Não conforme ou N/A, escreva observações e adicione fotos (câmera, galeria, arrastar ou colar com Ctrl+V) ou links de imagem.</p><p style="margin:0 0 8px"><b>3.</b> Tudo é salvo automaticamente neste navegador.</p><p style="margin:0 0 8px"><b>4.</b> Em “Resumo da auditoria” veja a pontuação, conclua e baixe o relatório em Excel com as fotos.</p><p style="margin:0">Pontuação: Conforme = 100%, Parcial = 50%, Não conforme = 0%; N/A e itens sem resposta não entram.</p></div>`;
+        `<h2>Ajuda · Como usar</h2><div class="card"><p style="margin:0 0 8px"><b>1.</b> Clique em “Nova auditoria”, escolha a planta e informe o auditor.</p><p style="margin:0 0 8px"><b>2.</b> Em AUDITAR, percorra cada área: marque SIM, NÃO ou N/A, escreva observações e adicione fotos (câmera, galeria, arrastar ou colar com Ctrl+V) ou links de imagem.</p><p style="margin:0 0 8px"><b>3.</b> Tudo é salvo automaticamente neste navegador.</p><p style="margin:0 0 8px"><b>4.</b> Em “Resumo da auditoria” veja a pontuação, conclua e baixe o relatório em Excel com as fotos.</p><p style="margin:0">Pontuação: SIM = 100%, NÃO = 0%; perguntas sem resposta contam como NÃO. N/A exige justificativa e não entra na média.</p></div>`;
       // Nomes das abas da Ajuda (a última, em branco, é uma aba extra)
       const AJUDA_ABAS = [
         "AUDITORIA",
@@ -2421,7 +2532,7 @@
       ];
       /* Texto explicativo de cada tema: preencha aqui, por id da área. */
       const TEMA_TEXTO = {
-        tom: "",
+        tom: "Para verificar a maturidade nesse tema, será necessária a avaliação de uma amostragem de ordens de serviço e uma avaliação pautada em identificar se os padrões de preenchimento atendem à instrução de que é importante adicionar informações técnicas do trabalho realizado. Dessa forma, enriqueceremos nosso conhecimento sobre os equipamentos, permitindo um planejamento efetivo das atividades.",
         "equipamentos-processo":
           "Nesse tema iremos auditar a rotina de manutenção dos equipamentos de processamento dos enxovais, que são: Extratora; Túnel de Lavagem; Secador; Alimentador; Calandra e Dobrador.\nEm cada um desses equipamentos serão verificadas se as manutenções preventivas, preditivas e corretivas, estão sendo realizadas conforme Plano Preventivo de Manutenção e como é Indicado na Metodologia do documento dos Incontornáveis da Manutenção.\nDetalhes dos itens auditados serão vistos na página referente a Equipamentos de Processo.",
         "equipamentos-criticos": "",
@@ -2449,7 +2560,6 @@
           itens: [
             "Conservação e Limpeza da Extratora",
             "Existem Vazamentos de Água, Químico ou Vapor?",
-            "O processo de lavagem atende as Boas Práticas e padrões de receitas?",
             "Existe evidência de aferição da velocidade de Centrifugação das Extratoras?",
             "Existe evidência de inspeções de portas e travas das portas quando ao material utilizado, aço carbono ou inox, e a montagem mecânica com pinos de trava e parafusos soldados ou com trava rosca?",
             "Existe evidência de controle de taxa de carregamento das extratoras?",
@@ -2618,7 +2728,7 @@
       // Progresso de um equipamento: [itens respondidos, total]
       const progEq = (a, id, eq) => {
         const r = a.items[id].r.filter((x) => x.eq === eq);
-        return [r.filter((x) => x.res).length, r.length];
+        return [r.filter((x) => !!x.res).length, r.length];
       };
       // Garante que a auditoria tenha o checklist do equipamento (também para auditorias antigas)
       const ensureEq = (a, eqId) => {
@@ -2631,7 +2741,14 @@
         if (EQUIP[eqId]) {
           const modelo = EQUIP[eqId].itens.map((t) => (Array.isArray(t) ? t : [t, ""]));
           const textos = modelo.map((m) => m[0]);
-          const usada = (q) => q.res || q.obs || q.ph.length || (q.links || []).length;
+          // Remove a antiga pergunta 3 da Extratora também das auditorias já existentes.
+          const perguntaRemovidaExtratora = "O processo de lavagem atende as Boas Práticas e padrões de receitas?";
+          if (eqId === "extratora") {
+            const nAntesRemocao = d.r.length;
+            d.r = d.r.filter((q) => !(q.eq === eqId && q.q === perguntaRemovidaExtratora));
+            if (d.r.length !== nAntesRemocao) mudou = true;
+          }
+          const usada = (q) => q.res || Number.isFinite(q.tomPct) || Number.isFinite(q.extratoraPct) || q.obs || q.ph.length || (q.links || []).length;
           // remove perguntas antigas do modelo que não foram usadas e não existem mais no modelo atual
           const n0 = d.r.length;
           d.r = d.r.filter((q) => q.eq !== eqId || q.custom || usada(q) || textos.includes(q.q));
@@ -2639,7 +2756,7 @@
           // acrescenta as perguntas do modelo que ainda não existem na auditoria
           modelo.forEach(([txt, nv]) => {
             if (!d.r.some((q) => q.eq === eqId && !q.custom && q.q === txt)) {
-              d.r.push({ id: uid(), q: txt, res: "", obs: "", ph: [], eq: eqId, nv });
+              d.r.push({ id: uid(), q: txt, res: "", obs: "", ph: [], links: [], eq: eqId, nv });
               mudou = true;
             }
           });
@@ -2689,7 +2806,7 @@
     <div class="ajuda-box"><h3>Como iniciar e preencher uma auditoria</h3>
       <p style="margin:0 0 8px"><b>1.</b> Clique em <b>+ Nova auditoria</b> e preencha os campos <b>Regional</b>, <b>Planta</b>, <b>Auditor</b> e <b>Data</b>. Em seguida, clique em <b>Iniciar auditoria</b>.</p>
       <p style="margin:0 0 8px"><b>2.</b> No menu <b>Auditar</b>, escolha a área ou o equipamento que deseja avaliar para abrir o respectivo checklist.</p>
-      <p style="margin:0 0 8px"><b>3.</b> Para cada pergunta, selecione a resposta adequada: <b>Conforme</b>, <b>Parcial</b>, <b>Não conforme</b> ou <b>N/A</b>.</p>
+      <p style="margin:0 0 8px"><b>3.</b> Para cada pergunta, selecione <b>SIM</b>, <b>NÃO</b> ou <b>N/A</b>. Perguntas sem resposta contam como NÃO na pontuação. N/A exige justificativa e fica fora da média.</p>
       <p style="margin:0 0 8px"><b>4.</b> Utilize o campo de texto para registrar <b>observações, evidências e ações necessárias</b>. Quando pertinente, anexe fotos ou adicione links de evidências.</p>
       <p style="margin:0 0 8px"><b>5.</b> Repita o processo nas demais áreas e equipamentos. Não é necessário preencher todos os checklists de uma só vez.</p>
       <p style="margin:0">A auditoria pode ser preenchida <b>em etapas</b> e concluída posteriormente. Para continuar em outro momento, acesse <b>Minhas auditorias</b>, localize o registro e clique em <b>Abrir</b>. Quando terminar todo o preenchimento, siga as instruções em <b>Como concluir uma auditoria</b>.</p>
@@ -2897,7 +3014,7 @@
       // Indica se todos os itens de uma área foram respondidos (✓ na aba)
       const done = (a, id) => {
         const r = a.items[id].r;
-        return r.length && r.every((x) => x.res);
+        return r.length && r.every((x) => questionAnswered(x));
       };
       // Ao mudar de página (#), fecha o menu e redesenha
       addEventListener("hashchange", () => {
@@ -2922,7 +3039,7 @@
           h = areaOf(location.hash.slice(1));
         const editActions = ["res","addl","rml","addq","rmq","start","reopen","finish","addP"];
         if (a && (a.readOnlyGeneral || isAuditLocked(a)) && editActions.includes(act)) { toast("Esta auditoria está bloqueada para edição.", true); return; }
-        if (act === "res") {  // Marca o resultado do item (Conforme, Parcial, Não conforme, N/A)
+        if (act === "res") {  // Marca o resultado do item (SIM, NÃO ou N/A)
           const q = a.items[h].r[i];
           q.res = q.res === b.dataset.v ? "" : b.dataset.v;
           await saveA(a);
@@ -3069,7 +3186,7 @@
           });
         else if (act === "finish") {  // Conclui após validar justificativas e evidências obrigatórias
           const qs = auditQuestions(a);
-          const semJust = qs.filter(q => !q.res && !hasJustification(q));
+          const semJust = qs.filter(q => !isPercentQuestion(q) && !q.res && !hasJustification(q));
           const naSemJust = qs.filter(q => q.res === "NA" && !hasJustification(q));
           const semEvid = qs.filter(q => evidenceRequired(q) && !hasEvidence(q));
           if (semJust.length || naSemJust.length || semEvid.length) {
@@ -3269,11 +3386,112 @@
         }
       });
 
+      /* ===== dados demonstrativos ===== */
+      // Mantém cinco auditorias fictícias para facilitar a visualização dos indicadores.
+      // Os registros são gravados no armazenamento local e não substituem auditorias reais.
+      function migrateAuditToBinary(a) {
+        let changed = false;
+        Object.values(a.items || {}).forEach(area => (area.r || []).forEach(q => {
+          if (Number.isFinite(q.tomPct) || Number.isFinite(q.extratoraPct)) {
+            const pctValue = Number.isFinite(q.tomPct) ? q.tomPct : q.extratoraPct;
+            q.res = pctValue >= 75 ? "SIM" : "NAO";
+            delete q.tomPct; delete q.extratoraPct; changed = true;
+          } else if (["C","P","N"].includes(q.res)) {
+            q.res = q.res === "C" ? "SIM" : "NAO";
+            changed = true;
+          }
+        }));
+        return changed;
+      }
+      async function seedDemoAudits() {
+        const demos = [
+          { id:"demo-auditoria-01", plant:"DEMO - LAVAGEM COMPLETA", selected:["extratora","tunel","prensa","centrifuga","secador-aereo","secador-de-piso","alimentador","calandra","dobrador"], days:2, status:"concluida", fill:1, tom:[100,100] },
+          { id:"demo-auditoria-02", plant:"DEMO - LAVAGEM E SECAGEM", selected:["extratora","tunel","prensa","secador-aereo","secador-de-piso"], days:5, status:"andamento", fill:0.72, tom:[75,50] },
+          { id:"demo-auditoria-03", plant:"DEMO - SECAGEM E ACABAMENTO", selected:["secador-aereo","secador-de-piso","alimentador","calandra","dobrador"], days:9, status:"andamento", fill:0.48, tom:[50,null] },
+          { id:"demo-auditoria-04", plant:"DEMO - ACABAMENTO PARCIAL", selected:["alimentador","calandra","dobrador","extratora"], days:16, status:"andamento", fill:0.28, tom:[25,null] },
+          { id:"demo-auditoria-05", plant:"DEMO - AUDITORIA EM ANDAMENTO", selected:["extratora","tunel","prensa","centrifuga","secador-aereo","alimentador","calandra"], days:1, status:"andamento", fill:0.86, tom:[100,75] }
+        ];
+        const now = Date.now();
+        for (const d of demos) {
+          const existingDemo = S.audits.find(a => a.id === d.id);
+          if (existingDemo) { S.audits = S.audits.filter(a => a.id !== d.id); await del("audits", d.id); }
+        }
+        for (let ai = 0; ai < demos.length; ai++) {
+          const d = demos[ai];
+          if (S.audits.some(a => a.id === d.id)) continue;
+          const date = new Date(now - d.days * 86400000).toISOString().slice(0,10);
+          const items = {};
+          AREAS.forEach(area => {
+            items[area.id] = {
+              r: area.itens.map((q,i) => ({ id:`${d.id}-${area.id}-${i}`, q, res:"", obs:"", ph:[], links:[] })),
+              note:""
+            };
+          });
+          // Checklists dos equipamentos selecionados e dos equipamentos críticos obrigatórios.
+          [...d.selected, ...criticalEquipIds()].forEach(eqId => {
+            const eq = EQUIP[eqId];
+            if (!eq) return;
+            const areaId = eq.area;
+            eq.itens.map(item => Array.isArray(item) ? item : [item,""]).forEach(([q,nv],i) => {
+              items[areaId].r.push({ id:`${d.id}-${eqId}-${i}`, q, res:"", obs:"", ph:[], links:[], eq:eqId, nv });
+            });
+          });
+          const a = {
+            id:d.id, demoData:true, plant:d.plant, region:REGIAO_DEMO, uf:"SP",
+            auditor:"Auditor Demonstração", date,
+            status:d.status, selectedProcessEquipment:d.selected,
+            history:[{ at:now-d.days*86400000, action:"Auditoria fictícia criada para demonstração", auditor:"Sistema" }],
+            items, created:now-d.days*86400000, updated:now-d.days*86400000
+          };
+          // Respostas binárias variadas no TOM para demonstrar os novos indicadores.
+          d.tom.forEach((value,i) => { if (value !== null) items.tom.r[i].res = value >= 75 ? "SIM" : "NAO"; });
+          // Respostas dos temas gerais, com níveis diferentes de preenchimento.
+          const generalAreas = ["custos","estoque","tecnico"];
+          generalAreas.forEach((areaId,areaIndex) => {
+            const rows = items[areaId].r;
+            const count = d.fill >= 1 ? rows.length : Math.max(1,Math.floor(rows.length * d.fill) + ((ai+areaIndex)%2));
+            rows.forEach((q,i) => {
+              if (i >= count) return;
+              q.res = ["SIM","NAO","SIM","NA"][(i+ai+areaIndex)%4];
+              if (q.res === "NA" || q.res === "NAO") q.obs = q.res === "NA" ? "Não se aplica neste cenário fictício." : "Exemplo de observação para demonstrar um ponto de atenção.";
+            });
+          });
+          // Pontuações variadas por equipamento; os registros incompletos mantêm respostas parciais.
+          Object.entries(EQUIP).forEach(([eqId,eq]) => {
+            const rows = items[eq.area].r.filter(q => q.eq === eqId);
+            if (!rows.length || (eq.area === "equipamentos-processo" && !d.selected.includes(eqId))) return;
+            let count;
+            if (d.fill >= 1) count = rows.length;
+            else if (ai === 3 && ["calandra","dobrador"].includes(eqId)) count = 0;
+            else count = Math.max(1, Math.min(rows.length, Math.ceil(rows.length * Math.min(0.9,d.fill + (((ai + eqId.length)%3)-1)*0.12))));
+            rows.forEach((q,i) => {
+              if (i >= count) return;
+              q.res = ["SIM","NAO","SIM","SIM","NA"][(i*2+ai+eqId.length)%5];
+              if (q.res === "NA") q.obs = "Não se aplica ao cenário demonstrativo.";
+              if (q.res === "NAO") q.obs = "Ponto de atenção fictício para teste do Dashboard.";
+            });
+          });
+          // Auditoria concluída: todos os itens aplicáveis possuem resposta.
+          if (d.status === "concluida") {
+            AID.forEach(areaId => items[areaId].r.forEach(q => {
+              if (!q.eq || EQUIP[q.eq]?.area === "equipamentos-criticos" || d.selected.includes(q.eq)) {
+                if (!q.res) q.res = "SIM";
+              }
+              if (q.res === "NA" && !q.obs) q.obs = "Não se aplica no exemplo fictício.";
+            }));
+          }
+          S.audits.push(a);
+          await put("audits",a);
+        }
+      }
+
       /* ===== início ===== */
       // Inicialização: abre o banco, carrega os dados salvos e desenha a página
       (async () => {
         DB = await openDB();
         S.audits = await all("audits");
+        for (const audit of S.audits) if (!audit.demoData && migrateAuditToBinary(audit)) await saveA(audit);
+        await seedDemoAudits();
         S.plants = await all("plants");
         S.cal.events = (await all("cal")).filter((r) => r.date && r.title);
         (await all("photos")).forEach((p) => (S.photos[p.id] = p));
