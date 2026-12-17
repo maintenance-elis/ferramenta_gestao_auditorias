@@ -7,7 +7,7 @@
       name="viewport"
       content="width=device-width, initial-scale=1, viewport-fit=cover"
     />
-    <title>Auditoria da Manutenção</title>
+    <title>Maturidade da Manutenção</title>
     <style>
       /* Variáveis de cores e medidas usadas em toda a página (tema claro) */
       :root {
@@ -122,22 +122,27 @@
         display: flex;
         flex-direction: column;
         overflow-y: auto;
-        border-right: 3px solid var(--borda);
+        border-right: 0;
         z-index: 40;
       }
       /* Botão do logo no topo do menu */
       .logo {
         display: flex;
         align-items: center;
-        gap: 10px;
+        justify-content: center;
         width: 100%;
         height: 56px;
-        background: #fff;
-        border-radius: 4px;
-        padding: 0 12px;
-        color: #0d3b52;
-        font-weight: 700;
-        letter-spacing: 0.02em;
+        background: transparent;
+        border-radius: 8px;
+        padding: 0;
+        overflow: hidden;
+      }
+      .logo img {
+        display: block;
+        width: 100%;
+        height: 56px;
+        object-fit: contain;
+        border-radius: 8px;
       }
       .logo .mk {
         display: grid;
@@ -209,7 +214,7 @@
         min-width: 0;
         min-height: 0;
         background: var(--borda);
-        gap: 2px;
+        gap: 0;
       }
       /* Barra superior com título, painel atual e botões */
       .topo {
@@ -1146,6 +1151,23 @@
           transition: none !important;
         }
       }
+
+
+      /* Indicadores executivos: média por unidade e medidor semicircular da meta de 75%. */
+      .executive-maturity-grid { display:grid; grid-template-columns:minmax(250px,.58fr) minmax(0,2fr); gap:10px; margin:10px 0; }
+      .unit-average-wrap { overflow-x:auto; padding:4px 2px 8px; }
+      .unit-average-chart { min-height:150px; display:flex; align-items:stretch; gap:12px; min-width:max-content; border-bottom:1px solid var(--line); padding:0 8px; position:relative; }
+      .unit-average-target { position:absolute; left:8px; right:8px; bottom:48px; border-top:2px dashed #e58b24; z-index:2; pointer-events:none; }
+      .unit-average-col { width:48px; height:132px; display:flex; flex-direction:column; align-items:center; justify-content:flex-end; position:relative; }
+      .unit-average-value { font-size:11px; font-weight:700; margin-bottom:5px; white-space:nowrap; }
+      .unit-average-track { height:100px; width:24px; background:var(--fundo); border-radius:5px 5px 0 0; display:flex; align-items:flex-end; overflow:hidden; }
+      .unit-average-track i { display:block; width:100%; min-height:2px; border-radius:4px 4px 0 0; }
+      .unit-average-name { position:absolute; top:calc(100% + 6px); width:90px; text-align:center; font-size:10px; line-height:1.15; color:var(--mut); white-space:normal; overflow-wrap:anywhere; }
+      .maturity-gauge-wrap { max-width:210px; width:100%; margin:0 auto; padding-top:8px; }
+      .maturity-gauge-wrap svg { display:block; width:100%; height:auto; overflow:visible; }
+      .maturity-gauge-foot { display:flex; justify-content:space-between; align-items:center; gap:6px; margin-top:-2px; font-size:11px; color:var(--mut); }
+      .maturity-gauge-foot b { color:var(--ink); text-align:center; font-size:12px; }
+      @media(max-width:820px){ .executive-maturity-grid { grid-template-columns:1fr; } }
     </style>
   </head>
   <body>
@@ -1164,7 +1186,7 @@
           >
             ☰
           </button>
-          <h1>AUDITORIA DA MANUTENÇÃO</h1>
+          <h1>Maturidade da Manutenção</h1>
           <span class="painel" id="tituloPainel"></span>
           <span class="sp"></span>
           <button class="tb solid" data-rota="nova-auditoria">
@@ -1192,8 +1214,9 @@
           id: "tom",
           nome: "TOM",
           itens: [
-            "As Ordens de Serviço, preventivas/corretivas/preditivas, estão sendo executadas no prazo e estão sendo corretamente preenchidas com a adição de comentários técnicos e imagens do trabalho realizado? (usar amostragem dos últimos 30 dias)",
-            "Todos os equipamentos estão cadastrados e têm suas informações técnicas preenchidas do TOM? (usar relatório TIM como referência de informações técnicas)",
+            "O apontamento de horas dos técnicos atinge 90% de absorção das horas previstas em preventivas?",
+            "O apontamento de horas é coerente com o planejado para a Ordem de Serviço que está sendo trabalhada?",
+            "O preenchimento da lista de verificação das Ordens de Serviço é feito em 100% das ordens?",
           ],
         },
         {
@@ -1270,13 +1293,14 @@
         },
       ];
       // Mapa id -> nome da página (usado no título e na aba do navegador)
-      const NOMES = { ajuda: "AJUDA" };
+      const NOMES = { ajuda: "AJUDA", "auditorias-em-andamento": "AUDITORIAS EM ANDAMENTO", "auditorias-sem-atualizacao": "AUDITORIAS SEM ATUALIZAÇÃO" };
       // Preenche NOMES com os itens do menu
       MENU.forEach((g) => g.itens.forEach((i) => (NOMES[i.id] = i.r)));
       AREAS.forEach((x) => (NOMES[x.id] = x.nome.toUpperCase())); // as áreas não estão mais no menu, mas mantêm o nome no título
       // Atalho para document.getElementById
       const $ = (id) => document.getElementById(id);
       // Escapa caracteres especiais de HTML (evita código injetado em textos)
+      const escProper = (t) => esc(String(t ?? "").toLocaleUpperCase("pt-BR"));
       const esc = (t) =>
         String(t ?? "").replace(
           /[&<>"']/g,
@@ -1328,7 +1352,7 @@
       const openDB = () =>
         new Promise((r) => {
           try {
-            const q = indexedDB.open("auditoria-manutencao", 2);
+            const q = indexedDB.open("auditoria-manutencao-demonstracao", 2);
             q.onupgradeneeded = () =>
               ["audits", "photos", "plants", "cal"].forEach((s) =>
                 !q.result.objectStoreNames.contains(s) &&
@@ -1546,7 +1570,7 @@
       // Monta o menu lateral a partir de MENU
       const lat = $("lateral");
       lat.innerHTML =
-        `<button class="logo" data-rota="pagina-inicial"><span class="mk"><i></i><i></i><i></i></span>LOGO</button>` +
+        `<button class="logo" data-rota="pagina-inicial" aria-label="Página inicial"><img src="data:image/png;base64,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" alt="Elis — Circular services at work"></button>` +
         MENU.map(
           (g) =>
             `<div class="grupo">${g.itens.map((i) => (i.cab ? `<div class="item cab">${i.r}</div>` : `<button class="item" data-rota="${i.id}"><span>${i.r}</span><small data-c="${i.id}"></small></button>`)).join("")}</div>`,
@@ -2009,7 +2033,7 @@
         `<div class="card empty"><b>Nenhuma auditoria aberta</b>Inicie uma nova auditoria ou abra uma existente para preencher.<div class="row" style="justify-content:center;margin-top:14px"><button class="btn" data-rota="nova-auditoria">Nova auditoria</button><button class="btn sec" data-rota="minhas-auditorias">Minhas auditorias</button></div></div>`;
       // Linha de tabela de uma auditoria, com botões Abrir, Relatório e Excluir
       function arow(a) {
-        return `<tr><td>${esc(a.plant)}</td><td>${fmtD(a.date)}</td><td>${esc(a.auditor)}</td><td>${pill(a)}</td><td><b style="color:${bcol(tScore(a))}">${pct(tScore(a))}</b></td>
+        return `<tr><td>${escProper(a.plant)}</td><td>${fmtD(a.date)}</td><td>${escProper(a.auditor)}</td><td>${pill(a)}</td><td><b style="color:${bcol(tScore(a))}">${pct(tScore(a))}</b></td>
  <td><div class="row"><button class="btn sm" data-act="open" data-id="${a.id}">Abrir</button><button class="btn sm sec" data-act="jsonAudit" data-id="${a.id}">Exportar JSON</button><button class="btn sm danger" data-act="delA" data-id="${a.id}" data-label="Excluir">Excluir</button></div></td></tr>`;
       }
       // Regional de uma auditoria ('Sem regional' nas antigas)
@@ -2107,71 +2131,77 @@
           .join("");
         return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Evolução da pontuação média">${grid}${line}${dots}</svg>`;
       }
-      // Página inicial: filtros, indicadores e gráficos
+      // Página inicial: visão executiva do andamento das auditorias
       function home() {
-        const byReg = S.audits.filter((a) => !S.fReg || regOf(a) === S.fReg),
-          regs = [...new Set(S.audits.map(regOf))].sort((a, b) => a.localeCompare(b)),
-          units = [...new Set(byReg.map((a) => a.plant))].sort((a, b) => a.localeCompare(b));
+        const regs = [...new Set(FILIAIS.map((f) => f[0]))].sort((a, b) => a.localeCompare(b));
         if (S.fReg && !regs.includes(S.fReg)) S.fReg = "";
+        const units = [...new Set(FILIAIS.filter((f) => !S.fReg || f[0] === S.fReg).map((f) => f[1]))]
+          .sort((a, b) => a.localeCompare(b));
         if (S.fUni && !units.includes(S.fUni)) S.fUni = "";
-        const fa = byReg.filter((a) => !S.fUni || a.plant === S.fUni),
-          c = fa.filter((a) => a.status === "concluida"),
-          L = latestOf(fa),
-          selectedAudits = latestAuditOf(fa),
-          fillAvg = avgOf(selectedAudits.map(fillRate)),
-          avg = avgOf(L.map(tScore));
-        const opt = (list, v) =>
-          list.map((r) => `<option ${r === v ? "selected" : ""}>${esc(r)}</option>`).join("");
-        let charts = "";
-        if (!L.length) {
-          const emptyBars = AREAS.map((x) => barRow(x.nome, 0)).join("");
-          const emptyPts = [];
-          const emptyCnt = { SIM: 0, NAO: 0, NA: 0, "": 0 };
-          const emptySeg = Object.entries(RES).map(([k, v]) => [k, v[0], v[2]]).concat([["", "Sem resposta", "var(--line)"]]);
-          charts = `<div class="cols">
-  <div class="card"><h3>Pontuação média por área</h3>${emptyBars}</div>
-  ${S.fUni ? "" : `<div class="card"><h3>Pontuação média por regional (nº de unidades)</h3><div class="empty">Sem auditorias concluídas para comparar regionais.</div>`}
-  <div class="card"><h3>Evolução da pontuação média</h3><div class="empty">A evolução será exibida após a conclusão de auditorias.</div></div>
-  <div class="card"><h3>Distribuição das respostas</h3><div class="stack"></div><div class="leg">${emptySeg.map(([k, n]) => `<span>${n}: <b>0</b> (0%)</span>`).join("")}</div>
-  <p class="sub" style="margin:10px 0 0">A pontuação considera somente auditorias concluídas e utiliza a última concluída de cada unidade.</p></div></div>`;
-        } else {
-          const byR = {};
-          L.forEach((a) => (byR[regOf(a)] = (byR[regOf(a)] || []).concat(a)));
-          const rk = Object.entries(byR)
-            .map(([r, l]) => [r + " (" + l.length + ")", avgOf(l.map(tScore))])
-            .sort((x, y) => y[1] - x[1]);
-          const mo = {};
-          fa.filter((a) => a.status === "concluida" && tScore(a) != null).forEach((a) =>
-            (mo[a.date.slice(0, 7)] = (mo[a.date.slice(0, 7)] || []).concat(tScore(a))),
-          );
-          const pts = Object.keys(mo)
-            .sort()
-            .map((k) => [k.slice(5) + "/" + k.slice(2, 4), avgOf(mo[k])]);
-          const cnt = { SIM: 0, NAO: 0, NA: 0, "": 0 };
-          L.forEach((a) => AID.forEach((i) => a.items[i].r.forEach((q) => cnt[q.res || ""]++)));
-          const tot = Object.values(cnt).reduce((s, x) => s + x, 0);
-          const seg = Object.entries(RES).map(([k, v]) => [k, v[0], v[2]]).concat([["", "Sem resposta", "var(--line)"]]);
-          charts = `<div class="cols">
-  <div class="card"><h3>Pontuação média por área</h3>${AREAS.map((x) => barRow(x.nome, avgOf(L.map((a) => aScore(a, x.id))))).join("")}</div>
-  ${S.fUni ? "" : `<div class="card"><h3>Pontuação média por regional (nº de unidades)</h3>${rk.map(([n, v]) => barRow(n, v)).join("")}</div>`}
-  <div class="card"><h3>Evolução da pontuação média</h3>${lineChart(pts)}</div>
-  <div class="card"><h3>Distribuição das respostas</h3><div class="stack">${seg.map(([k, n, col]) => (cnt[k] ? `<i title="${n}: ${cnt[k]}" style="width:${(cnt[k] / tot) * 100}%;background:${col}"></i>` : "")).join("")}</div>
-  <div class="leg">${seg.map(([k, n, col]) => `<span><i style="background:${col}"></i>${n}: <b>${cnt[k]}</b> (${Math.round((cnt[k] / tot) * 100)}%)</span>`).join("")}</div>
-  <p class="sub" style="margin:10px 0 0">A pontuação considera somente auditorias concluídas e utiliza a última concluída de cada unidade.</p></div></div>`;
-        }
-        return `<h2>Página inicial</h2><p class="sub">Visão geral dos resultados das auditorias. A pontuação considera somente auditorias concluídas; o indicador Preenchimento mostra o avanço das auditorias mais recentes. Use os filtros para analisar por regional ou unidade.</p>
-  <div class="card"><div class="row"><label class="f" style="min-width:220px">Regional<select id="hReg"><option value="">Todas as regionais</option>${opt(regs, S.fReg)}</select></label>
+        const unitNames = [...new Set(FILIAIS
+          .filter((f) => (!S.fReg || f[0] === S.fReg) && (!S.fUni || f[1] === S.fUni))
+          .map((f) => f[1]))];
+        const scopedAudits = S.audits.filter((a) => (!S.fReg || regOf(a) === S.fReg) && (!S.fUni || a.plant === S.fUni));
+        const latest = latestAuditOf(scopedAudits);
+        const registered = unitNames.length;
+        const completed = latest.filter((a) => a.status === "concluida").length;
+        const ongoing = latest.filter((a) => a.status !== "concluida").length;
+        const notStarted = Math.max(0, registered - latest.length);
+        const now = Date.now();
+        const stale = latest.filter((a) => a.status !== "concluida" && Math.floor((now - (a.updated || a.created || now)) / 86400000) >= 7);
+        const critical = stale.filter((a) => Math.floor((now - (a.updated || a.created || now)) / 86400000) >= 15).length;
+        const opt = (list, v) => list.map((r) => `<option ${r === v ? "selected" : ""}>${escProper(r)}</option>`).join("");
+        const pctCount = (n) => registered ? Math.round((n / registered) * 100) : 0;
+        const totalWithStatus = completed + ongoing + notStarted;
+        const completedWidth = totalWithStatus ? (completed / totalWithStatus) * 100 : 0;
+        const ongoingWidth = totalWithStatus ? (ongoing / totalWithStatus) * 100 : 0;
+        const notStartedWidth = totalWithStatus ? (notStarted / totalWithStatus) * 100 : 0;
+        // A maturidade considera a auditoria mais recente de cada unidade, concluída ou em andamento.
+        // Auditorias sem respostas válidas não entram na média.
+        const homeLatestByUnit = latestAuditOf(scopedAudits);
+        const homeAverage = avgOf(homeLatestByUnit.map(tScore));
+        const homeLatestMap = new Map(homeLatestByUnit.map(a => [String(a.plant || "").toLowerCase(), a]));
+        const homeUnitRows = unitNames.map(name => ({ name, audit: homeLatestMap.get(String(name).toLowerCase()) || null }))
+          .sort((a,b) => a.name.localeCompare(b.name, "pt-BR"));
+        const homeUnitChart = homeUnitRows.length
+          ? `<div class="unit-average-wrap"><div class="unit-average-chart"> <div class="unit-average-target" title="Meta de maturidade: 75%"></div>${homeUnitRows.map(row => { const score = row.audit ? tScore(row.audit) : null; const status = row.audit ? (row.audit.status === "concluida" ? "Auditoria concluída" : "Auditoria em andamento") : "Sem auditoria"; return `<div class="unit-average-col" title="${escProper(row.name)}: ${score == null ? "Sem dados" : pct(score)} · ${status}"><span class="unit-average-value">${score == null ? "—" : pct(score)}</span><div class="unit-average-track"><i style="height:${score == null ? 0 : Math.max(0,Math.min(100,score*100))}%;background:${score == null ? "transparent" : bcol(score)}"></i></div><span class="unit-average-name">${escProper(row.name)}</span></div>`; }).join("")}</div></div>`
+          : `<p class="sub" style="margin:0">Nenhuma unidade cadastrada neste filtro.</p>`;
+        const selectedUnitAudit = S.fUni ? homeLatestMap.get(String(S.fUni).toLowerCase()) : null;
+        const homeThemeChart = S.fUni ? (selectedUnitAudit
+          ? `<div class="cols dashboard-charts" style="margin-top:8px">${AREAS.map((area) => { const score = aScore(selectedUnitAudit, area.id); return `<div class="card" style="padding:10px"><div style="font-size:11px;color:var(--mut);margin-bottom:5px">${esc(area.nome)}</div><div class="bar"><i style="width:${score == null ? 0 : score*100}%;background:${score == null ? "var(--line)" : bcol(score)}"></i></div><b style="display:block;text-align:right;font-size:12px;margin-top:4px">${pct(score)}</b></div>`; }).join("")}</div>`
+          : `<p class="sub" style="margin:0">A unidade selecionada ainda não possui auditoria registrada.</p>`) : "";
+        // Sem unidade selecionada, a meia-lua mostra a média das unidades concluídas.
+        // Com unidade selecionada, mostra a pontuação da auditoria mais recente daquela unidade,
+        // inclusive se ainda estiver em andamento.
+        const gaugeAverage = S.fUni ? tScore(selectedUnitAudit) : homeAverage;
+        const gaugeTitle = S.fUni ? `Maturidade da unidade ${S.fUni}` : "Média geral das unidades concluídas";
+        const gaugeLabel = S.fUni ? "MÉDIA DA UNIDADE" : S.fReg ? "MÉDIA DA REGIONAL" : "MÉDIA GERAL";
+        const homeGaugeCirc = 282.743;
+        const homeGaugeValue = gaugeAverage == null ? 0 : Math.max(0,Math.min(1,gaugeAverage));
+        const homeGauge = `<div class="maturity-gauge-wrap"><svg viewBox="0 0 220 132" role="img" aria-label="${esc(gaugeTitle)}: ${pct(gaugeAverage)} em relação à meta de 75 por cento"><path d="M20 110 A90 90 0 0 1 200 110" fill="none" stroke="var(--line)" stroke-width="18" stroke-linecap="round"/><path d="M20 110 A90 90 0 0 1 200 110" fill="none" stroke="${gaugeAverage == null ? "var(--line)" : bcol(gaugeAverage)}" stroke-width="18" stroke-linecap="round" stroke-dasharray="${homeGaugeCirc}" stroke-dashoffset="${homeGaugeCirc*(1-homeGaugeValue)}"/><path d="M166.6 53.4 L181 39" stroke="#e58b24" stroke-width="3" stroke-linecap="round"/><text x="185" y="34" font-size="10" fill="#c87817">75%</text><text x="110" y="88" text-anchor="middle" font-size="27" font-weight="700" fill="var(--ink)">${pct(gaugeAverage)}</text><text x="110" y="105" text-anchor="middle" font-size="10" fill="var(--mut)">${gaugeLabel}</text></svg><div class="maturity-gauge-foot"><span>0%</span><b>${gaugeAverage == null ? (S.fUni ? "Sem auditoria registrada" : "Sem dados") : gaugeAverage >= .75 ? `Meta atingida · ${Math.round((gaugeAverage-.75)*100)} p.p. acima` : `Faltam ${Math.round((.75-gaugeAverage)*100)} p.p. para a meta`}</b><span>100%</span></div></div>`;
+        return `<h2>Painel Executivo</h2><p class="sub">Visão consolidada do avanço das auditorias. Os números consideram a auditoria mais recente de cada unidade.</p>
+  <div class="card" style="padding:12px 16px"><div class="row" style="align-items:end"><label class="f" style="min-width:220px">Regional<select id="hReg"><option value="">Todas as regionais</option>${opt(regs, S.fReg)}</select></label>
   <label class="f" style="min-width:260px">Unidade<select id="hUni"><option value="">Todas as unidades</option>${opt(units, S.fUni)}</select></label>
   ${S.fReg || S.fUni ? `<button class="btn sec sm" data-act="clrF" style="align-self:flex-end">Limpar filtros</button>` : ""}</div></div>
-  <div class="kpis">${kpi("Auditorias", fa.length, "no filtro atual", "var(--lateral)")}${kpi("Em andamento", fa.length - c.length, "ainda abertas", "var(--warn)")}${kpi("Concluídas", c.length, "finalizadas", "var(--good)")}
-  ${kpi("Unidades auditadas", new Set(fa.map((a) => a.plant.toLowerCase())).size, "unidades diferentes", "var(--s1)")}${kpi("Pontuação média", pct(avg), "última auditoria concluída por unidade", bcol(avg))}${kpi("Preenchimento", pct(fillAvg), S.fUni ? "auditoria mais recente da unidade" : "média das auditorias mais recentes", "var(--topo)")}</div>
-  ${(() => { const unitsCount=units.length, limit=unitsCount>10?8:5, ongoing=fa.filter(a=>a.status!=="concluida").sort((x,y)=>(x.updated||x.created||0)-(y.updated||y.created||0)||fillRate(x)-fillRate(y)||String(x.date).localeCompare(String(y.date))); const shown=ongoing.slice(0,limit); return `<div class="card"><div class="row" style="justify-content:space-between"><h3>Auditorias em andamento</h3><button class="btn sm sec" data-rota="minhas-auditorias">Ver todas</button></div>${shown.length?shown.map(a=>`<div class="row" style="justify-content:space-between;padding:7px 0;border-bottom:1px solid var(--line)"><span><b>${esc(a.plant)}</b><span class="sub"> · ${fmtD(a.date)} · ${Math.round(fillRate(a)*100)}% preenchido</span></span><button class="btn sm" data-act="open" data-id="${a.id}">Abrir</button></div>`).join(""):'<p class="sub" style="margin:0">Nenhuma auditoria em andamento.</p>'}</div>`; })()}
-  ${(() => { const now=Date.now(), stale=fa.filter(a=>a.status!=="concluida").map(a=>({a,days:Math.floor((now-(a.updated||a.created||now))/86400000)})).filter(x=>x.days>=7).sort((x,y)=>y.days-x.days); return stale.length ? `<div class="card"><h3>Auditorias sem atualização</h3>${stale.map(({a,days})=>`<div class="row" style="justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--line)"><span>${esc(a.plant)} · ${days} dias sem atualização</span><span class="pill" style="background:${days>=15?'var(--bad)':'var(--warn)'}">${days>=15?'Atenção crítica':'Atenção'}</span><button class="btn sm" data-act="open" data-id="${a.id}">Abrir</button></div>`).join("")}</div>` : ""; })()}
-  <div class="card"><h3>Temas ainda não iniciados</h3><p class="sub" style="margin:0 0 10px">Unidades com temas sem nenhuma resposta na auditoria mais recente.</p>
-  ${selectedAudits.map(a=>({a,n:blankAreas(a).length})).filter(x=>x.n>0).sort((x,y)=>y.n-x.n).length ? `<div style="display:grid;gap:9px">${selectedAudits.map(a=>({a,n:blankAreas(a).length})).filter(x=>x.n>0).sort((x,y)=>y.n-x.n).map(({a,n})=>`<div style="display:grid;grid-template-columns:minmax(120px,1fr) minmax(100px,2fr) 32px;gap:9px;align-items:center;font-size:12px"><span>${esc(a.plant)}</span><div style="height:10px;background:var(--line);border-radius:6px;overflow:hidden"><div style="height:100%;width:${Math.min(100,n/Math.max(1,AREAS.length)*100)}%;background:linear-gradient(90deg,#e8a317,#d64545)"></div></div><b style="text-align:right">${n}</b></div>`).join("")}</div>` : `<div class="empty" style="padding:16px">Nenhuma unidade com temas em branco.</div>`}</div>
-  ${charts}
-  <div class="card"><div class="row"><button class="btn" data-rota="nova-auditoria">+ Nova auditoria</button><button class="btn sec" data-rota="minhas-auditorias">Minhas auditorias</button></div></div>
-  <div class="card"><h3>Onde ficam os dados</h3><p class="sub" style="margin:0">Auditorias e fotos ficam salvas neste navegador, neste aparelho. Para levar para outro aparelho ou juntar auditorias de várias pessoas, use <b>Transferência de dados</b> para exportar ou importar arquivos JSON.</p><p class="sub" style="margin:10px 0 0">Prefira sempre disponibilizar as evidências como um link externo a essa página. Dessa forma mantemos a informação arquivada com segurança.</p></div>`;
+  <div class="kpis">${kpi("Unidades cadastradas", registered, "no escopo selecionado", "var(--lateral)")}${kpi("Auditorias concluídas", completed, `${pctCount(completed)}% das unidades`, "var(--good)")}${kpi("Auditorias em andamento", ongoing, `${pctCount(ongoing)}% das unidades`, "var(--warn)")}${kpi("Sem atualização", stale.length, `${critical} há 15 dias ou mais`, "var(--bad)")}</div>
+  <div class="card" style="padding:16px 18px"><div class="row" style="justify-content:space-between;align-items:center;margin-bottom:12px"><h3 style="margin:0">Andamento geral das auditorias</h3><b>${registered ? pctCount(completed) : 0}% concluído</b></div>
+  <div style="display:flex;height:16px;border-radius:9px;overflow:hidden;background:var(--line);gap:2px" role="img" aria-label="${completed} concluídas, ${ongoing} em andamento e ${notStarted} não iniciadas">
+    ${completed ? `<div title="Concluídas: ${completed}" style="width:${completedWidth}%;background:var(--good)"></div>` : ""}
+    ${ongoing ? `<div title="Em andamento: ${ongoing}" style="width:${ongoingWidth}%;background:var(--warn)"></div>` : ""}
+    ${notStarted ? `<div title="Não iniciadas: ${notStarted}" style="width:${notStartedWidth}%;background:#9ca3af"></div>` : ""}
+  </div>
+  <div class="leg" style="display:flex;gap:18px;flex-wrap:wrap;margin-top:12px">
+    <span><i style="background:var(--good)"></i>Concluídas: <b>${completed}</b></span>
+    <span><i style="background:var(--warn)"></i>Em andamento: <b>${ongoing}</b></span>
+    <span><i style="background:#9ca3af"></i>Não iniciadas: <b>${notStarted}</b></span>
+  </div></div>
+  <div class="executive-maturity-grid">
+    <div class="card" style="padding:10px 8px"><h3 style="font-size:14px;margin:0 0 4px">Maturidade em relação à meta</h3><p class="sub" style="font-size:11px;margin:0">${S.fUni ? `Maturidade da unidade selecionada · ${escProper(S.fUni)}.` : S.fReg ? `Média das unidades da regional ${escProper(S.fReg)}.` : "Média geral das unidades com auditoria registrada."}</p>${homeGauge}</div>
+    <div class="card" style="padding:10px 12px"><h3 style="font-size:14px;margin:0 0 4px">Média geral por unidade</h3><p class="sub" style="font-size:11px;margin:0 0 4px">Auditoria mais recente de cada unidade · meta 75%. Unidades sem auditoria aparecem sem pontuação.</p>${homeUnitChart}</div>
+  </div>
+  ${S.fUni ? `<div class="card" style="padding:12px 16px"><h3 style="margin:0 0 4px">Média por temas · ${escProper(S.fUni)}</h3><p class="sub" style="font-size:11px;margin:0">Pontuação dos temas na auditoria mais recente da unidade.</p>${homeThemeChart}</div>` : ""}
+  ${stale.length ? `<div class="sub" style="display:flex;align-items:center;gap:8px;margin:2px 2px 0"><span style="color:var(--bad);font-size:16px">●</span><b>${stale.length} ${stale.length === 1 ? "auditoria precisa" : "auditorias precisam"} de atenção</b><span>por falta de atualização há 7 dias ou mais${critical ? ` · ${critical} críticas (15 dias ou mais)` : ""}.</span></div>` : `<div class="sub" style="margin:2px 2px 0">Nenhuma auditoria em andamento está há 7 dias ou mais sem atualização.</div>`}
+  <div class="card" style="padding:12px 16px"><div class="row"><button class="btn" data-rota="nova-auditoria">+ Nova auditoria</button><button class="btn sec" data-rota="minhas-auditorias">Minhas auditorias</button></div></div>`;
       }
       // Referência de filiais (planilha Filiais.xlsx): [REGIÃO (coluna F), FILIAL UPSIM (coluna B), UF]
       const FILIAIS = [
@@ -2222,7 +2252,7 @@
         if (!S.nova) S.nova = { reg: "", plant: "", aud: lastAud(), date: new Date().toISOString().slice(0, 10) };
         const n = S.nova,
           plantas = FILIAIS.filter((f) => f[0] === n.reg).map((f) => f[1]).sort((a, b) => a.localeCompare(b));
-        const opt = (list, v) => list.map((x) => `<option ${x === v ? "selected" : ""}>${esc(x)}</option>`).join("");
+        const opt = (list, v) => list.map((x) => `<option ${x === v ? "selected" : ""}>${escProper(x)}</option>`).join("");
         const existing = S.audits.filter(a => String(a.plant).toLowerCase() === String(n.plant).toLowerCase()).sort((a,b)=>(b.updated||0)-(a.updated||0))[0];
         const canStart = !existing || fillRate(existing) >= 0.9;
         const proc = processEquipIds().map(id => `<label class="chip" style="display:inline-flex;gap:6px;align-items:center"><input type="checkbox" name="processEq" value="${id}" ${(n.selectedProcessEquipment || []).includes(id) ? "checked" : ""}>${esc(EQUIP[id].nome)}</label>`).join("");
@@ -2239,7 +2269,7 @@
       // Último nome de auditor usado (guardado no navegador)
       const lastAud = () => {
         try {
-          return localStorage.getItem("aud-nome") || "";
+          return localStorage.getItem("aud-nome-demonstracao") || "";
         } catch (e) {
           return "";
         }
@@ -2263,6 +2293,8 @@
       }
       // Página de uma área: checklist com resposta, observação, fotos e links
       function area(id, eq) {
+        const auditForTomMigration = cur();
+        if (id === "tom" && auditForTomMigration) ensureTom(auditForTomMigration);
         const a = cur();
         if (!a) return noAudit();
         const A = AREAS.find((x) => x.id === id),
@@ -2271,7 +2303,7 @@
           ref = S.plants.find(
             (p) => p.name.toLowerCase() === a.plant.toLowerCase(),
           );
-        return `${eq ? '<button class="btn sec sm" data-rota="' + id + '" style="margin-bottom:10px">← ' + esc(A.nome) + "</button>" : ""}<h2>${eq ? esc(EQUIP[eq].nome) : A.nome}</h2><p class="sub">${esc(a.plant)} · ${esc(a.auditor)} · ${fmtD(a.date)}${AREA_QUADROS[id] && !eq ? "" : ` · ${n}/${t} itens respondidos · pontuação ${eq ? "do equipamento" : "da área"}: <b style="color:${bcol(eq ? equipmentScore(a, eq) : aScore(a, id))}">${pct(eq ? equipmentScore(a, eq) : aScore(a, id))}</b>`}${ref && ref.ref != null ? ` · score TIM de referência: ${pct(ref.ref)}` : ""}</p>${eq ? eqBox(eq) : temaBox(id) + quadrosBox(id)}
+        return `${eq ? '<button class="btn sec sm" data-rota="' + id + '" style="margin-bottom:10px">← ' + esc(A.nome) + "</button>" : ""}<h2>${eq ? esc(EQUIP[eq].nome) : A.nome}</h2><p class="sub">${escProper(a.plant)} · ${escProper(a.auditor)} · ${fmtD(a.date)}${AREA_QUADROS[id] && !eq ? "" : ` · ${n}/${t} itens respondidos · pontuação ${eq ? "do equipamento" : "da área"}: <b style="color:${bcol(eq ? equipmentScore(a, eq) : aScore(a, id))}">${pct(eq ? equipmentScore(a, eq) : aScore(a, id))}</b>`}${ref && ref.ref != null ? ` · score TIM de referência: ${pct(ref.ref)}` : ""}</p>${eq ? eqBox(eq) : temaBox(id) + quadrosBox(id)}
   ${AREA_QUADROS[id] && !eq ? "" : d.r
      .map(
        (
@@ -2313,7 +2345,7 @@
         );
         const tot = AID.reduce((s, i) => s + a.items[i].r.length, 0),
           resp = AID.reduce((s, i) => s + prog(a, i)[0], 0);
-        return `<h2>Resumo da auditoria</h2><p class="sub">${esc(a.plant)} · ${esc(a.auditor)} · ${fmtD(a.date)} · ${pill(a)}</p>
+        return `<h2>Resumo da auditoria</h2><p class="sub">${escProper(a.plant)} · ${escProper(a.auditor)} · ${fmtD(a.date)} · ${pill(a)}</p>
   <div class="cols"><div class="card"><div class="gauge" style="background:conic-gradient(${bcol(t)} ${(t || 0) * 100}%,var(--line) 0)"><div>${pct(t)}</div></div>
   <p class="sub" style="text-align:center;margin:10px 0 0">${resp} de ${tot} itens respondidos · ${nPhotos(a)} fotos · ${nLinks(a)} links</p></div>
   <div class="card"><h3>Pontuação por área</h3>${AREAS.map((x) => `<div class="ar"><span>${x.nome}</span><div class="bar"><i style="width:${(aScore(a, x.id) || 0) * 100}%;background:${bcol(aScore(a, x.id))}"></i></div><b>${pct(aScore(a, x.id))}</b></div>`).join("")}</div></div>
@@ -2386,16 +2418,31 @@
           : "";
         return `<h2>Unidade</h2><p class="sub">Histórico e fotos por planta</p><div class="card"><label class="f" style="max-width:360px">Planta<select id="selU">${pl.map((p) => `<option ${p === S.unit ? "selected" : ""}>${esc(p)}</option>`).join("")}</select></label></div>
   <div class="cols"><div class="card"><h3>Última auditoria · ${fmtD(l.date)}</h3>${AREAS.map((x) => `<div class="ar"><span>${x.nome}</span><div class="bar"><i style="width:${(aScore(l, x.id) || 0) * 100}%;background:${bcol(aScore(l, x.id))}"></i></div><b>${pct(aScore(l, x.id))}</b></div>`).join("")}<p class="sub" style="margin:10px 0 0">Pontuação geral: <b style="color:${bcol(tScore(l))}">${pct(tScore(l))}</b></p></div>
-  <div class="card"><h3>Histórico</h3><div class="tw"><table><thead><tr><th>Data</th><th>Auditor</th><th>Status</th><th>Pontuação</th><th></th></tr></thead><tbody>${H.map((a) => `<tr><td>${fmtD(a.date)}</td><td>${esc(a.auditor)}</td><td>${pill(a)}</td><td><b style="color:${bcol(tScore(a))}">${pct(tScore(a))}</b></td><td><button class="btn sm" data-act="open" data-id="${a.id}">Abrir</button></td></tr>`).join("")}</tbody></table></div></div></div>
+  <div class="card"><h3>Histórico</h3><div class="tw"><table><thead><tr><th>Data</th><th>Auditor</th><th>Status</th><th>Pontuação</th><th></th></tr></thead><tbody>${H.map((a) => `<tr><td>${fmtD(a.date)}</td><td>${escProper(a.auditor)}</td><td>${pill(a)}</td><td><b style="color:${bcol(tScore(a))}">${pct(tScore(a))}</b></td><td><button class="btn sm" data-act="open" data-id="${a.id}">Abrir</button></td></tr>`).join("")}</tbody></table></div></div></div>
   ${l.status === "andamento" && !l.readOnlyGeneral ? `<div class="card"><h3>Equipamentos de Processo considerados na auditoria</h3><p class="sub">É possível ajustar a seleção enquanto a auditoria estiver em andamento. Toda alteração exige justificativa e fica registrada no histórico.</p><div class="chips">${processEquipIds().map(id=>`<label class="chip" style="display:inline-flex;gap:6px;align-items:center"><input type="checkbox" name="editProcessEq" value="${id}" ${selectedProcessIds(l).includes(id)?"checked":""}>${esc(EQUIP[id].nome)}</label>`).join("")}</div><label class="f">Justificativa da alteração<textarea id="eqChangeReason" placeholder="Explique por que os equipamentos foram incluídos ou retirados."></textarea></label><div class="row" style="margin-top:10px"><button class="btn" data-act="saveEqSelection" data-id="${l.id}">Salvar nova seleção</button></div></div>` : ""}
   <div class="card"><h3>Fotos e links de imagem da última auditoria (${gal.length + lnk.length})</h3><p class="sub">${gal.length} ${gal.length === 1 ? "foto anexada" : "fotos anexadas"} e ${lnk.length} ${lnk.length === 1 ? "link de imagem" : "links de imagem"}${lnk.length ? " (imagens guardadas fora desta página)" : ""}.</p>${gal.length ? `<div class="gal">${gal.map(([p, c]) => `<figure><img src="${S.photos[p].data}" alt="${esc(c)}" data-act="lb" data-id="${p}"><figcaption title="${esc(c)}">${esc(c)}</figcaption></figure>`).join("")}</div>` : lnk.length ? "" : '<p class="sub" style="margin:0">Sem fotos nem links de imagem nesta auditoria.</p>'}${linksHtml}</div>`;
       }
-      // Página Dashboard: indicadores de uma auditoria (escolhida no seletor) e comparação com a anterior da mesma planta
+      // Médias regionais por família: média simples entre as unidades com indicador disponível.
+      function familyIndicatorsRegional(audits) {
+        const rows = audits.map(a => familyIndicators(a));
+        return (rows[0] || []).map((f, i) => ({
+          nome: f.nome,
+          score: avgOf(rows.map(r => r[i]?.score ?? null)),
+        }));
+      }
+      // Página Dashboard: filtros por regional e auditoria; "Todas" consolida o escopo regional.
       function dashboard() {
         if (!S.audits.length)
-          return `<h2>Dashboard</h2><p class="sub">Indicadores de uma auditoria</p>` + noAudit();
-        const lista = [...S.audits].sort((x, y) => y.date.localeCompare(x.date) || y.updated - x.updated),
-          a = S.audits.find((x) => x.id === S.dashId) || S.audits.find((x) => x.id === S.cur) || lista[0];
+          return `<h2>Dashboard</h2><p class="sub">Indicadores das auditorias</p>` + noAudit();
+        const regioes = [...new Set(S.audits.map(regOf))].sort((x, y) => x.localeCompare(y, "pt-BR")),
+          regSelecionada = regioes.includes(S.dashRegion) ? S.dashRegion : "Todas",
+          auditoriasRegiao = regSelecionada === "Todas" ? [...S.audits] : S.audits.filter(x => regOf(x) === regSelecionada),
+          lista = [...auditoriasRegiao].sort((x, y) => y.date.localeCompare(x.date) || y.updated - x.updated),
+          filtroAuditoria = auditoriasRegiao.some(x => x.id === S.dashAuditFilter) ? S.dashAuditFilter : "Todas",
+          auditoriaFiltrada = filtroAuditoria === "Todas" ? lista : lista.filter(x => x.id === filtroAuditoria),
+          a = auditoriaFiltrada.find((x) => x.id === S.dashId) || auditoriaFiltrada[0] || lista[0] || S.audits[0];
+        S.dashRegion = regSelecionada;
+        S.dashAuditFilter = filtroAuditoria;
         S.dashId = a.id;
         // auditoria anterior da mesma planta (para calcular a variação)
         const prev = lista.find((x) => x.id !== a.id && x.plant.toLowerCase() === a.plant.toLowerCase() && x.date < a.date && tScore(x) != null);
@@ -2433,6 +2480,10 @@
           return `<div class="card"><h3>${title}</h3><div class="mini-chart"><div class="mini-axis"><span>100%</span><span>75%</span><span>50%</span><span>25%</span><span>0%</span></div><div class="mini-plot"><div class="mini-target" title="Meta 75%"></div><div class="mini-bars">${valid.map((r) => `<div class="mini-col"><span class="mini-value">${pct(r.value)}</span><div class="mini-bar" style="height:${Math.max(0, Math.min(100, r.value * 100))}%;background:${color}"></div><span class="mini-name">${r.name}</span>${r.detail ? `<span class="mini-detail">${r.detail}</span>` : ""}</div>`).join("")}</div></div></div><div class="mini-legend"><span><i></i>Meta de pontuação (75%)</span></div>${note ? `<p class="sub" style="margin:8px 0 0">${note}</p>` : ""}</div>`;
         };
         const familyRows = familyIndicators(a);
+        // As médias consolidadas por área/família foram retiradas do Dashboard a pedido do usuário.
+        // Não calcular aqui variáveis de escopo que não são exibidas nesta página.
+        const nomeEscopo = regSelecionada !== "Todas" ? regSelecionada : "Todas as regionais";
+        const mediaIndicadoresResumo = "";
         const criticalScores = criticalEquipIds().map(id => equipmentScore(a, id)).filter(v => v != null);
         const criticalAverage = criticalScores.length ? criticalScores.reduce((sum, v) => sum + v, 0) / criticalScores.length : null;
         // Média exibida na caixa lateral do gráfico: todos os equipamentos de processo selecionados + críticos.
@@ -2444,9 +2495,10 @@
         const staleBanner = a.status !== "concluida" && daysSinceUpdate >= 7 ? `<div class="card" style="border-left:4px solid ${daysSinceUpdate>=15?'var(--bad)':'var(--warn)'}"><b>${daysSinceUpdate>=15?'Atenção: auditoria sem atualização há 15 dias ou mais.':'Atenção: auditoria sem atualização há 7 dias ou mais.'}</b><p class="sub" style="margin:4px 0 0">Última atualização há ${daysSinceUpdate} dias. O alerta não bloqueia a auditoria.</p></div>` : "";
         return `<h2>Dashboard</h2><p class="sub">Indicadores de uma auditoria, com comparação com a anterior da mesma planta.</p>
   ${staleBanner}
-  <div class="card"><div class="row"><label class="f" style="min-width:320px;flex:1;max-width:560px">Auditoria<select id="dSel">${lista.map((x) => `<option value="${x.id}" ${x.id === a.id ? "selected" : ""}>${esc(x.plant)} · ${fmtD(x.date)} · ${stTxt(x)}</option>`).join("")}</select></label>
+  <div class="card"><div class="row"><label class="f" style="min-width:220px;flex:1;max-width:360px">Regional<select id="dReg"><option value="Todas" ${regSelecionada === "Todas" ? "selected" : ""}>Todas</option>${regioes.map(r => `<option value="${esc(r)}" ${r === regSelecionada ? "selected" : ""}>${esc(r)}</option>`).join("")}</select></label><label class="f" style="min-width:320px;flex:2;max-width:620px">Auditoria<select id="dSel"><option value="Todas" ${filtroAuditoria === "Todas" ? "selected" : ""}>Todas</option>${lista.map((x) => `<option value="${x.id}" ${x.id === filtroAuditoria ? "selected" : ""}>${esc(x.plant)} · ${fmtD(x.date)} · ${stTxt(x)}</option>`).join("")}</select></label>
   <button class="btn sm" data-act="open" data-id="${a.id}" style="align-self:flex-end">Abrir auditoria</button><button class="btn sm sec" data-act="jsonAudit" data-id="${a.id}" style="align-self:flex-end">Exportar JSON</button></div>
-  <p class="sub" style="margin:10px 0 0">${esc(a.plant)} · ${esc(regOf(a))} · auditor: ${esc(a.auditor)} · ${pill(a)}</p></div>
+  <p class="sub" style="margin:10px 0 0">${filtroAuditoria === "Todas" ? "Auditoria em destaque: " : ""}${escProper(a.plant)} · ${escProper(regOf(a))} · auditor: ${escProper(a.auditor)} · ${pill(a)}${filtroAuditoria === "Todas" ? " <span>· Com Todas, os detalhes abaixo destacam a auditoria mais recente do escopo.</span>" : ""}</p></div>
+  
   <div class="kpis">${kpi("Pontuação geral", pct(t), sub, bcol(t))}${kpi("Itens respondidos", resp + "/" + tot, pct(tot ? resp / tot : null) + " do checklist", "var(--lateral)")}${kpi("SIM", cnt.SIM, pct(aval > 0 ? cnt.SIM / aval : null) + " dos itens avaliados", "var(--good)")}${kpi("NÃO", cnt.NAO, pct(aval > 0 ? cnt.NAO / aval : null) + " dos itens avaliados", "var(--bad)")}${kpi("Com evidência", evid, pct(resp ? evid / resp : null) + " dos respondidos", "var(--s1)")}${kpi("Fotos / links", nPhotos(a) + " / " + nLinks(a), "evidências anexadas", "var(--topo)")}</div>
   <div class="cols">
   <div class="card"><h3>Pontuação geral</h3><div class="gauge" style="background:conic-gradient(${bcol(t)} ${(t || 0) * 100}%,var(--line) 0)"><div>${pct(t)}</div></div><p class="sub" style="text-align:center;margin:10px 0 0">${sub}</p></div>
@@ -2473,7 +2525,7 @@
         S.audits.forEach(a => { const k = a.plant || "Unidade não identificada"; (byUnit[k] ||= []).push(a); });
         const rows = Object.entries(byUnit).sort((a,b)=>a[0].localeCompare(b[0])).map(([unit,list]) => {
           const latest = [...list].sort((a,b)=>(b.updated||0)-(a.updated||0))[0];
-          return `<tr><td>${esc(unit)}</td><td>${esc(latest.region||"—")}</td><td>${list.length}</td><td>${fmtD(latest.date)}</td><td>${Math.round(fillRate(latest)*100)}%</td><td>${stTxt(latest)}</td><td><button class="btn sm" data-act="open" data-id="${latest.id}">Consultar</button></td></tr>`;
+          return `<tr><td>${escProper(unit)}</td><td>${escProper(latest.region||"—")}</td><td>${list.length}</td><td>${fmtD(latest.date)}</td><td>${Math.round(fillRate(latest)*100)}%</td><td>${stTxt(latest)}</td><td><button class="btn sm" data-act="open" data-id="${latest.id}">Consultar</button></td></tr>`;
         }).join("");
         const latestByUnit = Object.values(byUnit).map(list=>[...list].sort((a,b)=>(b.updated||0)-(a.updated||0))[0]);
         const unitRank = [...latestByUnit].sort((a,b)=>(tScore(b) ?? -1)-(tScore(a) ?? -1));
@@ -2487,14 +2539,14 @@
         return `<h2>Corporativo</h2><p class="sub">Visão consolidada das auditorias importadas e registradas neste computador. Consulta sem edição.</p>
           <div class="kpis">${kpi("UNIDADES COM AUDITORIA",Object.keys(byUnit).length,"")}${kpi("AUDITORIAS RECEBIDAS",received,"")}${kpi("AUDITORIAS CONCLUÍDAS",complete,"")}${kpi("EM ANDAMENTO",received-complete,"")}</div>
           <div class="card"><h3>Unidades e auditorias mais recentes</h3><div class="tw"><table><thead><tr><th>Unidade</th><th>Regional</th><th>Auditorias</th><th>Data</th><th>Preenchimento</th><th>Situação</th><th></th></tr></thead><tbody>${rows || '<tr><td colspan="7">Nenhuma auditoria importada.</td></tr>'}</tbody></table></div>
-          <div class="cols" style="margin-top:14px"><div class="card"><h3>Comparativo por unidade</h3>${unitRank.length?unitRank.map((a,i)=>`<div class="ar"><span>${i+1}. ${esc(a.plant)}</span><div class="bar"><i style="width:${(tScore(a)||0)*100}%;background:${bcol(tScore(a))}"></i></div><b>${pct(tScore(a))}</b></div>`).join(""):'<p class="sub">Sem dados.</p>'}</div><div class="card"><h3>Comparativo por regional</h3>${regionRank.length?regionRank.map((r,i)=>`<div class="ar"><span>${i+1}. ${esc(r.name)}</span><div class="bar"><i style="width:${r.avg*100}%;background:${bcol(r.avg)}"></i></div><b>${Math.round(r.avg*100)}%</b></div>`).join(""):'<p class="sub">Sem dados.</p>'}</div></div>
-          <div class="card"><h3>Unidades sem auditoria recebida</h3>${missing.length?missing.map(x=>`<span class="chip">${esc(x.name)} · ${esc(x.region)}</span>`).join(" "):'<p class="sub">Todas as unidades cadastradas possuem auditoria recebida.</p>'}</div>
+          <div class="cols" style="margin-top:14px"><div class="card"><h3>Comparativo por unidade</h3>${unitRank.length?unitRank.map((a,i)=>`<div class="ar"><span>${i+1}. ${escProper(a.plant)}</span><div class="bar"><i style="width:${(tScore(a)||0)*100}%;background:${bcol(tScore(a))}"></i></div><b>${pct(tScore(a))}</b></div>`).join(""):'<p class="sub">Sem dados.</p>'}</div><div class="card"><h3>Comparativo por regional</h3>${regionRank.length?regionRank.map((r,i)=>`<div class="ar"><span>${i+1}. ${escProper(r.name)}</span><div class="bar"><i style="width:${r.avg*100}%;background:${bcol(r.avg)}"></i></div><b>${Math.round(r.avg*100)}%</b></div>`).join(""):'<p class="sub">Sem dados.</p>'}</div></div>
+          <div class="card"><h3>Unidades sem auditoria recebida</h3>${missing.length?missing.map(x=>`<span class="chip">${escProper(x.name)} · ${escProper(x.region)}</span>`).join(" "):'<p class="sub">Todas as unidades cadastradas possuem auditoria recebida.</p>'}</div>
           <p class="sub" style="margin-top:10px">Use “Transferência de dados” para importar os arquivos JSON enviados pelas unidades.</p><button class="btn" data-rota="exportar-dados">Importar / exportar JSON</button></div>`;
       }
       function exp() {
         return `<h2>Transferência de dados</h2><p class="sub">Exporte auditorias em JSON ou importe arquivos recebidos das unidades.</p>
   <div class="card"><h3>Exportar auditorias</h3><p>O arquivo JSON preserva respostas, justificativas, configuração dos equipamentos, indicadores, histórico, fotos anexadas e links externos das evidências.</p>
-  <div class="row">${S.audits.map(a=>`<button class="btn sm" data-act="jsonAudit" data-id="${a.id}">${esc(a.plant)} · ${fmtD(a.date)} (.json)</button>`).join("") || '<span class="sub">Nenhuma auditoria disponível para exportação.</span>'}</div>
+  <div class="row">${S.audits.map(a=>`<button class="btn sm" data-act="jsonAudit" data-id="${a.id}">${escProper(a.plant)} · ${fmtD(a.date)} (.json)</button>`).join("") || '<span class="sub">Nenhuma auditoria disponível para exportação.</span>'}</div>
   <div class="row" style="margin-top:12px"><button class="btn sec" data-act="bak" ${S.audits.length ? "" : "disabled"}>Exportar todas as auditorias (.json)</button></div></div>
   <div class="card"><h3>Importar auditoria recebida</h3><p>O sistema identifica automaticamente regional, unidade e data. Se o identificador já existir, avisa sobre a duplicidade e incorpora somente informações recebidas mais recentemente.</p>
   <label class="btn sec" style="cursor:pointer">Selecionar arquivo JSON<input type="file" accept=".json,application/json" hidden data-act="rest"></label></div>`;
@@ -2571,25 +2623,22 @@
           nome: "TÚNEL",
           texto: "",
           itens: [
-            "Tempo de ciclo do túnel está acima de 24 minutos?",
-            "O tempo em que o enxoval fica na zona de Lavagem com temperatura acima de 75ºC é de no mínimo 9 minutos?",
-            "A angulação do túnel, obedece ao que pede o manual do fabricante?",
-            "A taxa de carregamento condiz com o valor nominal para esse túnel?",
-            "Existe relatório de aferição de temperatura com Thermo Button?",
-            "A aferição da temperatura com Button foi realizada a menos de 30 dias?",
+            "Tempo de ciclo do túnel está acima de 24 minutos? (Evidenciar com fotos da tela do supervisório)",
+            "O tempo em que o enxoval fica na zona de Lavagem com temperatura acima de 75ºC é de no mínimo 9 minutos? (Evidenciar com fotos da tela do supervisório e/ou das receitas de lavagem)",
+            "Existe relatório, realizado a menos de 30 dias, de aferição de temperatura com Thermo Button? (Evidenciar com a planilha de análise de temperatura)",
+            "A taxa de carregamento condiz com o valor nominal para esse túnel? (Evidenciar com fotos da folha/planilha de controle)",
+            "Existem vazamentos de água, vapor ou ar comprimido? (Evidenciar com fotos)",
           ],
         },
         prensa: {
           nome: "PRENSA",
           texto: "",
           itens: [
-            ["Existe registro da análise de óleo da prensa?", "N1"],
-            ["A prensa está conservada (limpeza e ausência de vazamentos)?", "N1"],
-            ["O tempo da prensa está sincronizado com o tempo do túnel?", "N2"],
-            ["A condutividade e o pH da água da prensa são aferidos diariamente?", "N2"],
-            ["A prensa está livre de vazamentos de água, vapor, óleo, químico e ar comprimido?", "N2"],
-            ["A limpeza da caixa de água da prensa é realizada?", "Limpeza · 1º nível"],
-            ["A limpeza do óleo na parte superior da prensa é realizada?", "Limpeza · 2º nível"],
+            "Existe laudo de análise de óleo da prensa? (Enviar laudo de análise realizada há menos de 6 meses)",
+            "A prensa atinge a pressão nominal da bomba hidráulica? (Evidenciar com o envio do documento de controle)",
+            "Existe planilha de aferição do THR da prensa, com registros a no mínimo a cada 30 dias? (Evidenciar com o envio do documento de controle)",
+            "Existe planilha de aferição do pH e condutividade da água do tanque da prensa? (Evidenciar com o envio do documento de controle)",
+            "Existem vazamentos de óleo na prensa? (Evidenciar com fotos do momento da auditoria)",
           ],
         },
         centrifuga: {
@@ -2615,14 +2664,11 @@
           nome: "CALANDRA",
           texto: "",
           itens: [
-            ["A temperatura da calha está adequada e há PT100 instalado?", "N1"],
-            ["A limpeza interna dos exaustores da calandra é realizada?", "N1"],
-            ["As condições gerais da calandra estão adequadas?", "N1"],
-            ["Existe evidência do teste de arraste, realizado 1 vez por ano?", "N2"],
-            ["A calandra está livre de vazamentos pneumáticos e de vapor, ruídos e desalinhamentos?", "N2"],
-            ["A lubrificação geral da calandra está em dia?", "N2"],
-            ["O sincronismo entre os rolos está conforme o book?", "N3"],
-            ["A limpeza dos dutos de exaustão da calandra é realizada?", "Limpeza · 2º nível"],
+            "A temperatura da calha está acima de 175º C? (Evidenciar com foto do indicador de temperatura do painel da calandra)",
+            "A calandra está livre de vazamentos pneumáticos e de vapor, ou ruídos? (Evidenciar com fotos do momento da auditoria)",
+            "A calandra é capaz de secar o lençol em apenas uma passagem?",
+            "Há rotina de remoção de eletrodos e fitas guia que ficam presas ao rolo da calandra, que é executada diariamente? (Inspecionar em campo e evidenciar com foto; verificar ordem de serviço no TOM)",
+            "A pressão dos rolos contra a calha está conforme indicação do manual do equipamento?",
           ],
         },
         alimentador: {
@@ -2661,10 +2707,45 @@
             "Existe Laudo de calibração de manômetros e válvulas de segurança?",
           ],
         },
-        gerador: { area: "equipamentos-criticos", nome: "GERADOR", texto: "", itens: [] },
-        transformador: { area: "equipamentos-criticos", nome: "TRANSFORMADOR", texto: "", itens: [] },
-        "ilha-quimica": { area: "equipamentos-criticos", nome: "ILHA QUÍMICA", texto: "", itens: [] },
-        "poco-artesiano": { area: "equipamentos-criticos", nome: "POÇO ARTESIANO", texto: "", itens: [] },
+        gerador: {
+          area: "equipamentos-criticos",
+          nome: "GERADOR",
+          texto: "",
+          itens: [
+            "Existe relatório/laudo de manutenção preventiva anual, inclusive de testes elétricos e certificação de capacidades? (Evidenciar com documento do laudo)",
+            "Haviam, no laudo, apontamentos de manutenções a serem realizada pela planta? (Se sim, evidenciar com as ordens de serviço do TOM e/ou planejamento em documento de Plano de Ação)",
+          ],
+        },
+        transformador: {
+          area: "equipamentos-criticos",
+          nome: "TRANSFORMADOR",
+          texto: "",
+          itens: [
+            "Existe evidencia de parada anual junto a concessionária para manutenção no transformador?",
+            "Existe laudo/relatório de manutenção preventiva?",
+            "As recomendações do laudo foram seguidas? (Evidenciar com Ordens de Serviço e/ou Plano de Ação para a execução)",
+            "Existe relatório de análise de óleo do transformador?",
+            "As recomendações do relatório de análise de óleo estão sendo seguidas?",
+          ],
+        },
+        "ilha-quimica": {
+          area: "equipamentos-criticos",
+          nome: "ILHA QUÍMICA",
+          texto: "",
+          itens: [
+            "Existe relatório mensal das visitas da empresa de químicos, com informações dos ajustes de processo e químicos?",
+            "Foram realizadas as recomendações do relatório da empresa de químicos?",
+          ],
+        },
+        "poco-artesiano": {
+          area: "equipamentos-criticos",
+          nome: "POÇO ARTESIANO",
+          texto: "",
+          itens: [
+            "A planta possuí contrato de manutenção das bombas dos poços artesianos?",
+            "Foram realizadas manutenções preventivas das bombas dos poços artesianos?",
+          ],
+        },
         dobrador: {
           nome: "DOBRADOR",
           texto: "",
@@ -2729,6 +2810,25 @@
       const progEq = (a, id, eq) => {
         const r = a.items[id].r.filter((x) => x.eq === eq);
         return [r.filter((x) => !!x.res).length, r.length];
+      };
+      // Garante que auditorias antigas recebam os novos itens do checklist TOM.
+      // Respostas/evidências antigas são preservadas como histórico; itens antigos vazios são retirados.
+      const ensureTom = (a) => {
+        const d = a.items.tom;
+        if (!d) return;
+        let mudou = false;
+        const atuais = AREAS.find(x => x.id === "tom").itens;
+        const usada = q => q.res || q.obs || (q.ph || []).length || (q.links || []).length;
+        const antes = d.r.length;
+        d.r = d.r.filter(q => atuais.includes(q.q) || usada(q) || q.custom);
+        if (d.r.length !== antes) mudou = true;
+        atuais.forEach(txt => {
+          if (!d.r.some(q => !q.custom && q.q === txt)) {
+            d.r.push({ id: uid(), q: txt, res: "", obs: "", ph: [], links: [] });
+            mudou = true;
+          }
+        });
+        if (mudou) saveA(a);
       };
       // Garante que a auditoria tenha o checklist do equipamento (também para auditorias antigas)
       const ensureEq = (a, eqId) => {
@@ -2911,6 +3011,21 @@
   <div class="cal-grid">${["D", "S", "T", "Q", "Q", "S", "S"].map((x) => `<div class="cal-dow">${x}</div>`).join("")}${cells}</div></div></div>`;
       }
 
+      // Detalhamento das listas resumidas na página inicial.
+      function auditoriasEmAndamento() {
+        const byReg = S.audits.filter(a => !S.fReg || regOf(a) === S.fReg),
+          scoped = byReg.filter(a => !S.fUni || a.plant === S.fUni),
+          list = scoped.filter(a => a.status !== "concluida").sort((x,y)=>(x.updated||x.created||0)-(y.updated||y.created||0)||fillRate(x)-fillRate(y));
+        return `<h2>Auditorias em andamento</h2><p class="sub">Lista completa conforme os filtros Regional e Unidade selecionados na página inicial.</p><div class="card"><div class="row" style="justify-content:space-between"><b>${list.length} auditorias abertas</b><button class="btn sm sec" data-rota="pagina-inicial">Voltar à página inicial</button></div>${list.length ? `<div class="tw"><table><thead><tr><th>Unidade</th><th>Data</th><th>Auditor</th><th>Preenchimento</th><th>Última atualização</th><th></th></tr></thead><tbody>${list.map(a=>`<tr><td>${escProper(a.plant)}</td><td>${fmtD(a.date)}</td><td>${escProper(a.auditor)}</td><td>${Math.round(fillRate(a)*100)}%</td><td>${fmtD(new Date(a.updated||a.created||Date.now()).toISOString().slice(0,10))}</td><td><button class="btn sm" data-act="open" data-id="${a.id}">Abrir</button></td></tr>`).join("")}</tbody></table></div>` : `<p class="sub">Nenhuma auditoria em andamento neste filtro.</p>`}</div>`;
+      }
+      function auditoriasSemAtualizacao() {
+        const byReg = S.audits.filter(a => !S.fReg || regOf(a) === S.fReg),
+          scoped = byReg.filter(a => !S.fUni || a.plant === S.fUni),
+          now=Date.now(),
+          list=scoped.filter(a=>a.status!=="concluida").map(a=>({a,days:Math.floor((now-(a.updated||a.created||now))/86400000)})).filter(x=>x.days>=7).sort((x,y)=>y.days-x.days);
+        return `<h2>Auditorias sem atualização</h2><p class="sub">Auditorias em andamento sem atualização há 7 dias ou mais. Alertas críticos a partir de 15 dias.</p><div class="card"><div class="row" style="justify-content:space-between"><b>${list.length} alertas no filtro atual</b><button class="btn sm sec" data-rota="pagina-inicial">Voltar à página inicial</button></div>${list.length ? `<div class="tw"><table><thead><tr><th>Unidade</th><th>Auditor</th><th>Dias sem atualização</th><th>Alerta</th><th></th></tr></thead><tbody>${list.map(({a,days})=>`<tr><td>${escProper(a.plant)}</td><td>${escProper(a.auditor)}</td><td>${days}</td><td><span class="pill" style="background:${days>=15?'var(--bad)':'var(--warn)'}">${days>=15?'Atenção crítica':'Atenção'}</span></td><td><button class="btn sm" data-act="open" data-id="${a.id}">Abrir</button></td></tr>`).join("")}</tbody></table></div>` : `<p class="sub">Nenhuma auditoria atende ao critério de alerta neste filtro.</p>`}</div>`;
+      }
+
       /* ===== roteador ===== */
       // Roteador: lê o endereço (#página) e desenha menu, abas e conteúdo
       function render(keep) {
@@ -2994,6 +3109,8 @@
           "pagina-inicial": home,
           "nova-auditoria": nova,
           "minhas-auditorias": minhas,
+          "auditorias-em-andamento": auditoriasEmAndamento,
+          "auditorias-sem-atualizacao": auditoriasSemAtualizacao,
           "resumo-auditoria": resumo,
           unidade: uni,
           "exportar-dados": exp,
@@ -3008,7 +3125,7 @@
             ? help(h)
             : isCal ? calendarios(h) : (P[h] || home)();
         document.title =
-          (isAj ? "Ajuda" : isCal ? "Agenda" : NOMES[h] || "Início") + " · Auditoria da Manutenção";
+          (isAj ? "Ajuda" : isCal ? "Agenda" : NOMES[h] || "Início") + " · Maturidade da Manutenção";
         cv.scrollTop = keep ? sy : 0;
       }
       // Indica se todos os itens de uma área foram respondidos (✓ na aba)
@@ -3108,7 +3225,7 @@
             return;
           }
           try {
-            localStorage.setItem("aud-nome", au);
+            localStorage.setItem("aud-nome-demonstracao", au);
           } catch (x) {}
           const previous = S.audits.filter(x => String(x.plant).toLowerCase() === p.toLowerCase()).sort((x,y)=>(y.updated||0)-(x.updated||0))[0];
           if (previous && fillRate(previous) < 0.9) { toast("A unidade só poderá iniciar nova auditoria quando a anterior atingir 90% de preenchimento.", true); return; }
@@ -3313,8 +3430,14 @@
           S.nova.plant = t.value;
         } else if (t.id === "fDate") {
           S.nova.date = t.value;
+        } else if (t.id === "dReg") {
+          S.dashRegion = t.value;
+          S.dashAuditFilter = "Todas";
+          S.dashId = "";
+          render(true);
         } else if (t.id === "dSel") {
-          S.dashId = t.value;
+          S.dashAuditFilter = t.value;
+          S.dashId = "";
           render(true);
         } else if (t.id === "calDate") {
           S.calSel = t.value;
@@ -3411,11 +3534,27 @@
           { id:"demo-auditoria-04", plant:"DEMO - ACABAMENTO PARCIAL", selected:["alimentador","calandra","dobrador","extratora"], days:16, status:"andamento", fill:0.28, tom:[25,null] },
           { id:"demo-auditoria-05", plant:"DEMO - AUDITORIA EM ANDAMENTO", selected:["extratora","tunel","prensa","centrifuga","secador-aereo","alimentador","calandra"], days:1, status:"andamento", fill:0.86, tom:[100,75] }
         ];
+        // Gera também uma auditoria fictícia para cada unidade real cadastrada.
+        // As cinco unidades DEMO acima são mantidas para cenários específicos.
+        const unidadesReais = FILIAIS.filter(([regiao]) => regiao !== REGIAO_DEMO);
+        const niveisPreenchimento = [1, 0.92, 0.83, 0.74, 0.65, 0.56, 0.47, 0.38, 0.29, 0.20, 0.12];
+        const equipamentosProcesso = processEquipIds();
+        unidadesReais.forEach(([region, plant, uf], index) => {
+          const fill = niveisPreenchimento[index % niveisPreenchimento.length];
+          const selected = equipamentosProcesso.filter((eqId, eqIndex) => ((eqIndex + index) % 4) !== 0);
+          demos.push({
+            id: `demo-unidade-${String(index + 1).padStart(2, "0")}`,
+            plant, region, uf,
+            selected: selected.length ? selected : equipamentosProcesso.slice(0, 1),
+            days: 1 + ((index * 3) % 30),
+            status: fill >= 1 ? "concluida" : "andamento",
+            fill,
+            tom: [index % 3 === 0 ? 100 : index % 3 === 1 ? 75 : 50, index % 2 === 0 ? 75 : null]
+          });
+        });
         const now = Date.now();
-        for (const d of demos) {
-          const existingDemo = S.audits.find(a => a.id === d.id);
-          if (existingDemo) { S.audits = S.audits.filter(a => a.id !== d.id); await del("audits", d.id); }
-        }
+        // Registros demonstrativos já existentes são preservados para não apagar
+        // alterações feitas durante os testes; somente unidades ainda sem demo são criadas.
         for (let ai = 0; ai < demos.length; ai++) {
           const d = demos[ai];
           if (S.audits.some(a => a.id === d.id)) continue;
@@ -3437,7 +3576,7 @@
             });
           });
           const a = {
-            id:d.id, demoData:true, plant:d.plant, region:REGIAO_DEMO, uf:"SP",
+            id:d.id, demoData:true, plant:d.plant, region:d.region || REGIAO_DEMO, uf:d.uf || "SP",
             auditor:"Auditor Demonstração", date,
             status:d.status, selectedProcessEquipment:d.selected,
             history:[{ at:now-d.days*86400000, action:"Auditoria fictícia criada para demonstração", auditor:"Sistema" }],
