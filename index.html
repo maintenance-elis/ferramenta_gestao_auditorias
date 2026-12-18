@@ -1156,13 +1156,13 @@
       /* Indicadores executivos: média por unidade e medidor semicircular da meta de 75%. */
       .executive-maturity-grid { display:grid; grid-template-columns:minmax(250px,.58fr) minmax(0,2fr); gap:10px; margin:10px 0; }
       .unit-average-wrap { overflow-x:auto; padding:4px 2px 8px; }
-      .unit-average-chart { min-height:150px; display:flex; align-items:stretch; gap:12px; min-width:max-content; border-bottom:1px solid var(--line); padding:0 8px; position:relative; }
+      .unit-average-chart { min-height:180px; display:flex; align-items:stretch; gap:8px; min-width:max-content; border-bottom:1px solid var(--line); padding:0 8px 28px; position:relative; }
       .unit-average-target { position:absolute; left:8px; right:8px; bottom:48px; border-top:2px dashed #e58b24; z-index:2; pointer-events:none; }
-      .unit-average-col { width:48px; height:132px; display:flex; flex-direction:column; align-items:center; justify-content:flex-end; position:relative; }
+      .unit-average-col { flex:0 0 96px; width:96px; height:132px; display:flex; flex-direction:column; align-items:center; justify-content:flex-end; position:relative; }
       .unit-average-value { font-size:11px; font-weight:700; margin-bottom:5px; white-space:nowrap; }
       .unit-average-track { height:100px; width:24px; background:var(--fundo); border-radius:5px 5px 0 0; display:flex; align-items:flex-end; overflow:hidden; }
       .unit-average-track i { display:block; width:100%; min-height:2px; border-radius:4px 4px 0 0; }
-      .unit-average-name { position:absolute; top:calc(100% + 6px); width:90px; text-align:center; font-size:10px; line-height:1.15; color:var(--mut); white-space:normal; overflow-wrap:anywhere; }
+      .unit-average-name { position:absolute; top:calc(100% + 6px); width:100px; max-width:100px; text-align:center; font-size:10px; line-height:1.2; color:var(--mut); white-space:normal; overflow-wrap:anywhere; hyphens:auto; }
       .maturity-gauge-wrap { max-width:210px; width:100%; margin:0 auto; padding-top:8px; }
       .maturity-gauge-wrap svg { display:block; width:100%; height:auto; overflow:visible; }
       .maturity-gauge-foot { display:flex; justify-content:space-between; align-items:center; gap:6px; margin-top:-2px; font-size:11px; color:var(--mut); }
@@ -1352,7 +1352,7 @@
       const openDB = () =>
         new Promise((r) => {
           try {
-            const q = indexedDB.open("auditoria-manutencao-demonstracao", 2);
+            const q = indexedDB.open("auditoria-manutencao-demonstracao-5-v62", 2);
             q.onupgradeneeded = () =>
               ["audits", "photos", "plants", "cal"].forEach((s) =>
                 !q.result.objectStoreNames.contains(s) &&
@@ -3510,8 +3510,8 @@
       });
 
       /* ===== dados demonstrativos ===== */
-      // Mantém cinco auditorias fictícias para facilitar a visualização dos indicadores.
-      // Os registros são gravados no armazenamento local e não substituem auditorias reais.
+      // Mantém exclusivamente cinco auditorias fictícias para demonstração.
+      // Esta versão utiliza um banco local próprio, isolado das versões anteriores.
       function migrateAuditToBinary(a) {
         let changed = false;
         Object.values(a.items || {}).forEach(area => (area.r || []).forEach(q => {
@@ -3534,24 +3534,8 @@
           { id:"demo-auditoria-04", plant:"DEMO - ACABAMENTO PARCIAL", selected:["alimentador","calandra","dobrador","extratora"], days:16, status:"andamento", fill:0.28, tom:[25,null] },
           { id:"demo-auditoria-05", plant:"DEMO - AUDITORIA EM ANDAMENTO", selected:["extratora","tunel","prensa","centrifuga","secador-aereo","alimentador","calandra"], days:1, status:"andamento", fill:0.86, tom:[100,75] }
         ];
-        // Gera também uma auditoria fictícia para cada unidade real cadastrada.
-        // As cinco unidades DEMO acima são mantidas para cenários específicos.
-        const unidadesReais = FILIAIS.filter(([regiao]) => regiao !== REGIAO_DEMO);
-        const niveisPreenchimento = [1, 0.92, 0.83, 0.74, 0.65, 0.56, 0.47, 0.38, 0.29, 0.20, 0.12];
-        const equipamentosProcesso = processEquipIds();
-        unidadesReais.forEach(([region, plant, uf], index) => {
-          const fill = niveisPreenchimento[index % niveisPreenchimento.length];
-          const selected = equipamentosProcesso.filter((eqId, eqIndex) => ((eqIndex + index) % 4) !== 0);
-          demos.push({
-            id: `demo-unidade-${String(index + 1).padStart(2, "0")}`,
-            plant, region, uf,
-            selected: selected.length ? selected : equipamentosProcesso.slice(0, 1),
-            days: 1 + ((index * 3) % 30),
-            status: fill >= 1 ? "concluida" : "andamento",
-            fill,
-            tom: [index % 3 === 0 ? 100 : index % 3 === 1 ? 75 : 50, index % 2 === 0 ? 75 : null]
-          });
-        });
+        // Esta edição contém exclusivamente as cinco auditorias demonstrativas.
+        // Não são criados registros fictícios para as demais unidades cadastradas.
         const now = Date.now();
         // Registros demonstrativos já existentes são preservados para não apagar
         // alterações feitas durante os testes; somente unidades ainda sem demo são criadas.
