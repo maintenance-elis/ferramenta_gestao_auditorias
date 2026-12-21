@@ -447,6 +447,22 @@
         display: flex;
         justify-content: space-between;
         gap: 10px;
+        min-width: 0;
+      }
+      .qt > span:first-child {
+        flex: 1 1 auto;
+        min-width: 0;
+        white-space: normal;
+        overflow-wrap: anywhere;
+        word-break: normal;
+      }
+      .card.q, .tema-detalhe {
+        min-width: 0;
+        overflow-wrap: anywhere;
+      }
+      .tema-detalhe p {
+        white-space: normal;
+        overflow-wrap: anywhere;
       }
       /* Botões de resposta de cada pergunta */
       .resp {
@@ -496,6 +512,8 @@
         border:6px solid transparent; border-top-color:#252a33;
       }
       @keyframes percentTipIn { from { opacity:0; transform:translate(-50%,4px); } to { opacity:1; transform:translate(-50%,0); } }
+      .tom-options button { cursor:pointer; }
+      .tom-options button:focus-visible { outline:2px solid var(--topo); outline-offset:2px; }
       .tom-options button:hover { background:var(--fundo); }
       .tom-options button[aria-pressed="true"] {
         color:#fff; background:var(--lateral); border-color:var(--lateral);
@@ -1253,10 +1271,21 @@
           id: "tecnico",
           nome: "TÉCNICO",
           itens: [
-            "A equipe tem treinamentos e habilidades mapeados",
-            "Procedimentos e padrões estão disponíveis no local de trabalho",
-            "Segurança e bloqueio de energia (LOTO) são praticados",
-            "Ferramentas e instrumentos estão calibrados e adequados",
+            "Os técnicos contratados como ELETROMECÂNICOS tem a formação em NR10? (comprovar com lista de presença em treinamento)",
+            "A formação de reciclagem obrigatória na NR10 está válida? (comprovar com lista de presença em treinamento)",
+            "Os técnicos que executam trabalho em altura tem formação e reciclagem válida na NR35? (comprovar com lista de presença em treinamento)",
+            "Os técnicos que excutam trabalhos em espaço confinado, tem a formação na NR33? (comprovar com lista de presença em treinamento)",
+            "Os técnicos receberam treinamento se Segurança em Bloqueio de energias (LOTO)? (comprovar com lista de presença em treinamento)",
+            "Os técnicos ELETROMECÂNICOS receberam uniforme, ferramentas e EPIs no padrão NR10? (comprovar com ficha de entrega de EPIs)",
+          ],
+        },
+        {
+          id: "tbd",
+          nome: "TBD",
+          itens: [
+            "As paradas de máquina que influenciam na produtividade semanal da unidade, e que tem ligação com atividades não planejadas da manutenção estão apontadas no campo COMENTÁRIOS com descrição do tempo de execução?",
+            "As paradas de máquinas apontadas no TDB estão também apontadas no TOM?",
+            { texto: "Das paradas para manutenção corretiva apontadas no TOM. Quantos porcento estão apontadas também no TDB?", percentual: true },
           ],
         },
       ];
@@ -1332,6 +1361,7 @@
                 ? "#2a78d6"
                 : "#2e9e5b";
       // Estado da aplicação: auditorias, fotos, plantas, auditoria aberta e filtros
+      let corporativoAutorizado = false;
       let S = {
         audits: [],
         photos: {},
@@ -1442,14 +1472,14 @@
 
       // Pontuação binária: SIM=100%, NÃO=0%; N/A exige justificativa e sai da média.
       const percentScore = (q, field) => Number.isFinite(q[field]) ? q[field] : q.res === "C" ? 100 : q.res === "P" ? 50 : q.res === "NAO" ? 0 : null;
-      const isPercentQuestion = (q) => Number.isFinite(q.tomPct) || Number.isFinite(q.extratoraPct);
+      const isPercentQuestion = (q) => Number.isFinite(q.tomPct) || Number.isFinite(q.extratoraPct) || Number.isFinite(q.pctValue);
       const questionAnswered = (q) => !!q.res || isPercentQuestion(q);
       const applicableQuestions = (rows) => rows.filter(q => q.res !== "NA");
       function aScore(a, id) {
         let rows = a.items[id].r;
         if (id === "equipamentos-processo") rows = rows.filter(q => q.eq && selectedProcessIds(a).includes(q.eq));
         rows = applicableQuestions(rows);
-        return rows.length ? rows.reduce((sum, q) => sum + (q.res === "SIM" ? 1 : 0), 0) / rows.length : null;
+        return rows.length ? rows.reduce((sum, q) => sum + (Number.isFinite(q.pctValue) ? q.pctValue / 100 : (q.res === "SIM" ? 1 : 0)), 0) / rows.length : null;
       }
       // Nota geral da auditoria: média das notas das áreas
       function tScore(a) {
@@ -2309,13 +2339,8 @@
        (
          q,
          i,
-       ) => eq && q.eq !== eq ? "" : `<div class="card q ${q.res}" data-q="${i}"><div class="qt"><span>${eq ? d.r.slice(0, i + 1).filter((z) => z.eq === eq).length : i + 1}. ${esc(q.q)}${q.nv ? ` <span class="pill" style="background:var(--topo);margin-left:6px;white-space:nowrap">${esc(q.nv)}</span>` : ""}</span>${q.custom ? `<button class="btn sm sec" data-act="rmq" data-i="${i}" data-label="Remover">Remover</button>` : ""}</div>
-    <div class="resp">${Object.entries(RES)
-      .map(
-        ([k, v]) =>
-          `<button style="--c:${v[2]}" data-act="res" data-i="${i}" data-v="${k}" aria-pressed="${q.res === k}">${v[0]}</button>`,
-      )
-      .join("")}</div>
+       ) => { const definicao = A.itens[i]; const perguntaPercentual = !!q.pctQuestion || (definicao && typeof definicao === "object" && !!definicao.percentual); if (perguntaPercentual) q.pctQuestion = true; return eq && q.eq !== eq ? "" : `<div class="card q ${q.res}" data-q="${i}"><div class="qt"><span>${eq ? d.r.slice(0, i + 1).filter((z) => z.eq === eq).length : i + 1}. ${esc(q.q)}${q.nv ? ` <span class="pill" style="background:var(--topo);margin-left:6px;white-space:nowrap">${esc(q.nv)}</span>` : ""}</span>${q.custom ? `<button class="btn sm sec" data-act="rmq" data-i="${i}" data-label="Remover">Remover</button>` : ""}</div>
+    ${perguntaPercentual ? `<div class="tom-options" role="group" aria-label="Selecione o percentual"><button type="button" data-act="pct" data-i="${i}" data-v="0" aria-pressed="${q.pctValue === 0}">0%</button><button type="button" data-act="pct" data-i="${i}" data-v="25" aria-pressed="${q.pctValue === 25}">25%</button><button type="button" data-act="pct" data-i="${i}" data-v="50" aria-pressed="${q.pctValue === 50}">50%</button><button type="button" data-act="pct" data-i="${i}" data-v="75" aria-pressed="${q.pctValue === 75}">75%</button><button type="button" data-act="pct" data-i="${i}" data-v="100" aria-pressed="${q.pctValue === 100}">100%</button></div>` : `<div class="resp">${Object.entries(RES).map(([k, v]) => `<button style="--c:${v[2]}" data-act="res" data-i="${i}" data-v="${k}" aria-pressed="${q.res === k}">${v[0]}</button>`).join("")}</div>`}
     <textarea data-f="obs" data-i="${i}" placeholder="Justificativa (quando necessário), observações ou ação necessária…">${esc(q.obs)}</textarea>
     <div class="ph">${q.ph.map((p) => (S.photos[p] ? `<img src="${S.photos[p].data}" alt="Foto ${i + 1}" data-act="lb" data-id="${p}">` : "")).join("")}<label class="addph">+ Foto<input type="file" accept="image/*" multiple hidden data-act="photo" data-i="${i}"></label></div>
     <p class="sub" style="margin:8px 0 0;font-size:11.5px">Dica: arraste imagens para este item, ou clique nele e cole (Ctrl+V).</p>
@@ -2326,7 +2351,7 @@
           `<span class="lk"><a href="${esc(l.url)}" target="_blank" rel="noopener noreferrer">🔗 ${esc(l.label || host(l.url))}</a><button class="btn sm sec" data-act="prev" data-i="${i}" data-id="${l.id}" aria-label="Pré-visualizar imagem" title="Pré-visualizar">👁</button><button class="btn sm sec" data-act="rml" data-i="${i}" data-id="${l.id}" data-label="✕" aria-label="Remover link">✕</button></span>`,
       )
       .join("")}</div>
-    <div class="row" style="margin-top:8px"><input type="text" id="lk${i}" placeholder="Link da imagem (https://…)" style="flex:1;min-width:200px"><button class="btn sm" data-act="addl" data-i="${i}">Adicionar link</button></div></div>`,
+    <div class="row" style="margin-top:8px"><input type="text" id="lk${i}" placeholder="Link da imagem (https://…)" style="flex:1;min-width:200px"><button class="btn sm" data-act="addl" data-i="${i}">Adicionar link</button></div></div>`; },
      )
      .join("")}
   ${eq || id === "tom" ? "" : '<div class="card"><div class="row"><input type="text" id="newq" placeholder="Adicionar um item a esta área…" style="flex:1;min-width:200px"><button class="btn" data-act="addq">Adicionar item</button></div></div>'}
@@ -2519,6 +2544,13 @@
   </div>
   <div class="card"><h3>Pontos de atenção (não conformes) · ${aten.length}</h3>${aten.length ? `<div class="tw"><table><thead><tr><th>Área</th><th>Item</th><th>Observação</th></tr></thead><tbody>${aten.slice(0, 10).map(([x, q]) => `<tr><td>${x.nome}${q.eq && EQUIP[q.eq] ? " · " + EQUIP[q.eq].nome : ""}</td><td style="white-space:normal">${esc(q.q)}</td><td style="white-space:normal">${esc(q.obs)}</td></tr>`).join("")}</tbody></table></div>${aten.length > 10 ? `<p class="sub" style="margin:8px 0 0">e mais ${aten.length - 10} itens. Veja todos no Resumo da auditoria.</p>` : ""}` : '<p class="sub" style="margin:0">Nenhum item não conforme.</p>'}</div>`;
       }
+      // Tela de acesso à página Corporativo
+      function corporativoAcesso() {
+        return `<h2>Corporativo</h2><div class="cols" style="grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch;gap:16px;margin-top:16px">
+          <div class="card" style="display:flex;flex-direction:column;justify-content:center;min-height:190px"><h3>Dados protegidos</h3><p class="sub" style="margin:0">Estas informações são protegidas e só podem ser visualizadas mediante senha de acesso. Digite a senha no campo ao lado para consultar os dados corporativos.</p></div>
+          <div class="card" style="display:flex;flex-direction:column;justify-content:center;min-height:190px"><h3>Acesso restrito</h3><label class="f">Senha<input id="corporativoSenha" type="password" autocomplete="current-password" placeholder="Digite a senha" style="width:100%"></label><div class="row" style="margin-top:12px"><button class="btn" data-act="corporativo-login">ACESSAR</button></div></div>
+          </div>`;
+      }
       // Página Exportar dados: relatórios e backup
       function adminGeral() {
         const byUnit = {};
@@ -2571,7 +2603,8 @@
         ["CRÍTICOS", "manutenções em utilidades"],
         ["CUSTOS", "gestão de custos"],
         ["ESTOQUE", "gestão de estoque"],
-        ["TÉCNICO", "Formações e Aproveitamento"],
+        ["TÉCNICO", "Capacitação e segurança dos técnicos"],
+        ["TDB", "Registro e análise das paradas de máquina"],
       ];
       /* Tema -> área da auditoria correspondente (mesma ordem de TEMAS) */
       const TEMA_AREA = [
@@ -2581,6 +2614,7 @@
         "custos",
         "estoque",
         "tecnico",
+        "tbd",
       ];
       /* Texto explicativo de cada tema: preencha aqui, por id da área. */
       const TEMA_TEXTO = {
@@ -2590,7 +2624,8 @@
         "equipamentos-criticos": "",
         custos: "",
         estoque: "",
-        tecnico: "",
+        tecnico: "Este tema avalia se os profissionais da manutenção possuem capacitação e reciclagens válidas para executar suas atividades com segurança. São verificadas as formações obrigatórias em NR10, NR35 e NR33, o treinamento em Segurança no Bloqueio de Energias (LOTO) e a disponibilização de uniformes, ferramentas e EPIs adequados. As comprovações devem ser apresentadas por meio de listas de presença dos treinamentos e fichas de entrega de EPIs.",
+        tbd: "O TDB é utilizado para registrar as paradas de máquina que impactam a produtividade da unidade e que estão relacionadas às atividades de manutenção. A auditoria verifica se essas paradas estão descritas com o tempo de execução no campo COMENTÁRIOS e se os registros estão consistentes entre TDB e TOM.",
       };
       // Checklists-base por equipamento (planilha Check_List_Equipamentos). Cada item: [pergunta, nível].
       // Checklist compartilhado pelos dois secadores (aéreo e de piso)
@@ -2803,7 +2838,7 @@
             <div class="card"><p class="sub" style="margin:0">Para registrar respostas, observações e fotos, abra ou inicie uma auditoria.</p></div>`;
         }
         return `<h2>${A.nome}</h2><p class="sub">Checklist da área · somente leitura</p>${temaBox(id)}
-          ${A.itens.map((item, i) => `<div class="card q"><div class="qt"><span>${i + 1}. ${esc(item)}</span></div></div>`).join("")}
+          ${A.itens.map((item, i) => { const texto = typeof item === "string" ? item : item.texto; return `<div class="card q"><div class="qt"><span>${i + 1}. ${esc(texto)}</span></div>${item && typeof item === "object" && item.percentual ? `<div class="tom-options">${[0,25,50,75,100].map(v => `<span class="pill">${v}%</span>`).join("")}</div>` : ""}</div>`; }).join("")}
           <div class="card"><p class="sub" style="margin:0">Para registrar respostas, observações e fotos, abra ou inicie uma auditoria.</p></div>`;
       }
       // Progresso de um equipamento: [itens respondidos, total]
@@ -2890,7 +2925,7 @@
           t = TEMA_TEXTO[S.tema];
         return `<div class="ajuda-box tema-detalhe"><h3>${esc(TEMAS[i][0])} · como é auditado</h3>
     ${t ? t.split("\n").filter(Boolean).map((p) => `<p>${esc(p)}</p>`).join("") : `<p class="vazio">O texto explicativo deste tema será incluído.</p>`}
-    ${AREA_QUADROS[ar.id] ? `<h4>Equipamentos auditados</h4><ul>${AREA_QUADROS[ar.id].itens.map(([n]) => `<li>${esc(n)}</li>`).join("")}</ul>` : `<h4>Itens verificados na auditoria</h4><ul>${ar.itens.map((q) => `<li>${esc(q)}</li>`).join("")}</ul>`}
+    ${AREA_QUADROS[ar.id] ? `<h4>Equipamentos auditados</h4><ul>${AREA_QUADROS[ar.id].itens.map(([n]) => `<li>${esc(n)}</li>`).join("")}</ul>` : `<h4>Itens verificados na auditoria</h4><ul>${ar.itens.map((q) => `<li>${esc(typeof q === "string" ? q : q.texto)}</li>`).join("")}</ul>`}
     <button class="btn sm" data-rota="${ar.id}">Abrir área ${esc(ar.nome)}</button></div>`;
       };
       // Abas da parte de baixo quando a Ajuda está aberta
@@ -3031,6 +3066,9 @@
       function render(keep) {
         const h0 = location.hash.slice(1) || "pagina-inicial",
           h = h0 === "ajuda" ? "ajuda-1" : h0 === "calendarios" ? "calendarios-1" : h0;
+        // A autorização corporativa vale somente enquanto a página estiver aberta.
+        // Ao navegar para qualquer outra página, exige senha novamente no próximo acesso.
+        if (h !== "admin-geral") corporativoAutorizado = false;
         if (AID.includes(h)) S.lastArea = h;
         else if (h.startsWith("eq-")) S.lastArea = areaOf(h); // lembra a última área aberta
         if (h === "auditar") {
@@ -3115,7 +3153,7 @@
           unidade: uni,
           "exportar-dados": exp,
           dashboard: dashboard,
-          "admin-geral": adminGeral,
+          "admin-geral": () => corporativoAutorizado ? adminGeral() : corporativoAcesso(),
         };
         cv.innerHTML = h.startsWith("eq-")
           ? a ? eqPagina(h.slice(3)) : checklistSemAuditoria(areaOf(h), h.slice(3))
@@ -3140,6 +3178,13 @@
       });
 
       /* ===== eventos ===== */
+      // Enter no campo de senha aciona o mesmo fluxo do botão ACESSAR.
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" && e.target?.id === "corporativoSenha") {
+          e.preventDefault();
+          document.querySelector('[data-act="corporativo-login"]')?.click();
+        }
+      });
       // Cliques: navegação (data-rota) e ações dos botões (data-act)
       document.addEventListener("click", async (e) => {
         const r = e.target.closest("[data-rota]");
@@ -3154,11 +3199,26 @@
           id = b.dataset.id,
           i = +b.dataset.i,
           h = areaOf(location.hash.slice(1));
-        const editActions = ["res","addl","rml","addq","rmq","start","reopen","finish","addP"];
+        const editActions = ["res","pct","addl","rml","addq","rmq","start","reopen","finish","addP"];
         if (a && (a.readOnlyGeneral || isAuditLocked(a)) && editActions.includes(act)) { toast("Esta auditoria está bloqueada para edição.", true); return; }
-        if (act === "res") {  // Marca o resultado do item (SIM, NÃO ou N/A)
+        if (act === "corporativo-login") {
+          const senha = ($("corporativoSenha")?.value || "").trim();
+          if (senha === "senha") {
+            corporativoAutorizado = true;
+            render();
+          } else {
+            toast("Senha incorreta. Tente novamente.", true);
+            const campo = $("corporativoSenha");
+            if (campo) { campo.value = ""; campo.focus(); }
+          }
+        } else if (act === "res") {  // Marca o resultado do item (SIM, NÃO ou N/A)
           const q = a.items[h].r[i];
           q.res = q.res === b.dataset.v ? "" : b.dataset.v;
+          await saveA(a);
+          render(true);
+        } else if (act === "pct") {
+          const q = a.items[h].r[i];
+          q.pctValue = q.pctValue === Number(b.dataset.v) ? null : Number(b.dataset.v);
           await saveA(a);
           render(true);
         } else if (act === "lb") lightbox(id);  // Amplia uma foto
@@ -3236,7 +3296,8 @@
               (items[x.id] = {
                 r: x.itens.map((q) => ({
                   id: uid(),
-                  q,
+                  q: typeof q === "string" ? q : q.texto,
+                  pctQuestion: typeof q === "object" && !!q.percentual,
                   res: "",
                   obs: "",
                   ph: [],
@@ -3546,7 +3607,7 @@
           const items = {};
           AREAS.forEach(area => {
             items[area.id] = {
-              r: area.itens.map((q,i) => ({ id:`${d.id}-${area.id}-${i}`, q, res:"", obs:"", ph:[], links:[] })),
+              r: area.itens.map((q,i) => ({ id:`${d.id}-${area.id}-${i}`, q: typeof q === "string" ? q : q.texto, pctQuestion: typeof q === "object" && !!q.percentual, res:"", obs:"", ph:[], links:[] })),
               note:""
             };
           });
