@@ -3185,13 +3185,27 @@
           document.querySelector('[data-act="corporativo-login"]')?.click();
         }
       });
-      // Cliques: navegação (data-rota) e ações dos botões (data-act)
-      document.addEventListener("click", async (e) => {
-        const r = e.target.closest("[data-rota]");
-        if (r) {
-          location.hash = r.dataset.rota;
-          return;
+      // Navegação em fase de captura: garante que os links de página sejam
+      // tratados mesmo quando algum componente interno interrompe o bubbling.
+      // A autorização do CORPORATIVO é encerrada imediatamente ao sair da página.
+      document.addEventListener("click", (e) => {
+        const r = e.target instanceof Element ? e.target.closest("[data-rota]") : null;
+        if (!r) return;
+        e.preventDefault();
+        const destino = r.dataset.rota;
+        const atual = location.hash.slice(1) || "pagina-inicial";
+        if (atual === "admin-geral" && destino !== "admin-geral") {
+          corporativoAutorizado = false;
         }
+        if (atual === destino) {
+          render();
+        } else {
+          location.hash = destino;
+        }
+      }, true);
+
+      // Ações dos botões (data-act)
+      document.addEventListener("click", async (e) => {
         const b = e.target.closest("[data-act]");
         if (!b || b.tagName === "INPUT") return;
         const act = b.dataset.act,
